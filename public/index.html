@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirTrack — Airfreight AWB Tracking Router, Mod-7 Validator &amp; Chargeable Weight Calculator</title>
+  <meta name="description" content="Track any Master Air Waybill (MAWB) across 90+ global air cargo airlines. Instant IATA Mod-7 check-digit validation, smart clipboard formatting, bulk manifest extraction, Utopiax backup, and airfreight chargeable weight &amp; ULD clearance calculator." />
+  <link rel="canonical" href="https://air.multimodaltrack.com/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#1D4ED8" />
+
+  <!-- Open Graph & Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://air.multimodaltrack.com/" />
+  <meta property="og:title" content="AirTrack — Airfreight AWB Tracking Router &amp; Cargo Desk" />
+  <meta property="og:description" content="Validate IATA Mod-7 check digits, auto-copy the exact AWB format each airline requires, and route directly across 90+ air cargo carriers." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AirTrack — Airfreight AWB Tracking Router &amp; Cargo Desk" />
+  <meta name="twitter:description" content="Dedicated airfreight AWB router, bulk manifest extractor, watchlist, and chargeable weight / ULD calculator." />
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "AirTrack by MultiModalTrack",
+      "url": "https://air.multimodaltrack.com/",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Any",
+      "description": "Dedicated airfreight Air Waybill (MAWB) tracking router with IATA Mod-7 check-digit validation, 90+ global cargo airlines, bulk manifest extraction, and chargeable weight & ULD deck clearance calculator.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  </script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Navigation -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" id="brandHomeLink">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M2.5 14.2L21.5 4.5L15.8 20.5L11.2 15.2L2.5 14.2Z" fill="currentColor"/>
+            <path d="M11.2 15.2L21.5 4.5L9.2 12.6L11.2 15.2Z" fill="#BFDBFE"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">AirTrack</span>
+          <span class="brand-domain">air.multimodaltrack.com</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#router" class="nav-link">AWB Router</a>
+        <a href="#watchlist" class="nav-link">Watchlist</a>
+        <a href="#calculator" class="nav-link">Chargeable Wt</a>
+        <a href="#airlines" class="nav-link">Airlines (<span id="navAirlineCount">91</span>)</a>
+        <a href="#airports" class="nav-link">Cargo Hubs</a>
+      </nav>
+
+      <div class="header-actions">
+        <a
+          href="https://kingstonexpress.multimodaltrack.com/"
+          target="_blank"
+          rel="noopener"
+          class="break-link"
+          id="navBreakLink"
+          title="Take a break with Kingston Express"
+        >
+          <span aria-hidden="true">&#9749;</span> Take a Break &middot; Kingston Express &nearr;
+        </a>
+        <button type="button" class="btn btn-soft btn-sm" id="openProBtn">AirTrack Pro</button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="themeToggleBtn"
+          aria-label="Toggle dark mode"
+          title="Toggle dark mode"
+        >
+          <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <!-- Hero Intro -->
+    <section id="router" aria-labelledby="heroTitle">
+      <div class="hero-intro">
+        <div>
+          <h1 class="hero-title" id="heroTitle">Airfreight AWB Tracking &amp; Cargo Desk</h1>
+          <p class="hero-subtitle">
+            Paste any 11-digit Master Air Waybill (MAWB) to verify IATA Mod-7 check digits, auto-copy the exact format each carrier portal requires, and launch directly—with one-click Utopiax backup.
+          </p>
+        </div>
+        <div class="hero-stats" aria-label="Platform capabilities">
+          <div class="hero-stat">
+            <span class="hero-stat-val" id="heroCarrierCount">91</span>
+            <span class="hero-stat-label">Airlines</span>
+          </div>
+          <div class="hero-stat">
+            <span class="hero-stat-val">Mod-7</span>
+            <span class="hero-stat-label">Auto-Fix</span>
+          </div>
+          <div class="hero-stat">
+            <span class="hero-stat-val">1:6000</span>
+            <span class="hero-stat-label">ULD &amp; Dim</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Core AWB Router Card -->
+      <div class="card">
+        <div class="router-toolbar">
+          <div class="segmented" role="tablist" aria-label="Tracking mode">
+            <button type="button" class="segmented-btn active" role="tab" aria-selected="true" id="tabSingleMode">Single MAWB</button>
+            <button type="button" class="segmented-btn" role="tab" aria-selected="false" id="tabBulkMode">Bulk Manifest Paste</button>
+          </div>
+
+          <div class="sample-bar">
+            <span>Try:</span>
+            <button type="button" class="sample-chip" data-sample="016-12345675">016-12345675</button>
+            <button type="button" class="sample-chip" data-sample="176-12345675">176-12345675</button>
+            <button type="button" class="sample-chip" data-sample="020-12345675">020-12345675</button>
+            <button type="button" class="sample-chip" data-sample="172-12345675">172-12345675</button>
+          </div>
+        </div>
+
+        <!-- Single MAWB Panel -->
+        <div id="singleModePanel">
+          <form id="singleTrackForm" novalidate>
+            <div class="awb-input-row">
+              <div class="input-wrap">
+                <label for="awbInput" class="sr-only">Master Air Waybill (MAWB) Number</label>
+                <input
+                  type="text"
+                  id="awbInput"
+                  class="awb-input"
+                  placeholder="Enter MAWB (e.g. 016-12345675)"
+                  autocomplete="off"
+                  spellcheck="false"
+                  inputmode="text"
+                />
+                <button type="button" class="input-clear hidden" id="clearAwbBtn" aria-label="Clear AWB input">&times;</button>
+              </div>
+
+              <label for="carrierOverrideSelect" class="sr-only">Airline Carrier Override</label>
+              <select id="carrierOverrideSelect" class="carrier-select">
+                <option value="">Auto-Detect by IATA Prefix</option>
+              </select>
+
+              <button type="submit" class="btn btn-primary track-btn-lg" id="trackSubmitBtn" disabled>
+                Track MAWB &nearr;
+              </button>
+            </div>
+          </form>
+
+          <!-- Live Detection & Action Strip -->
+          <div class="detection-panel" id="detectionPanel" aria-live="polite">
+            <div class="det-top">
+              <div class="det-identity">
+                <span class="det-carrier" id="detCarrierName">Ready for Air Waybill</span>
+                <span class="badge badge-neutral mono hidden" id="detPrefixBadge"></span>
+                <span class="badge badge-neutral hidden" id="detMod7Badge"></span>
+                <span class="badge badge-neutral hidden" id="detRouteModeBadge"></span>
+              </div>
+              <button type="button" class="btn btn-soft btn-xs hidden" id="autoFixBtn">Fix Check Digit</button>
+            </div>
+
+            <div class="det-meta" id="detMetaText">
+              Paste any 11-digit AWB with or without hyphens. We validate the IATA Mod-7 check digit and copy the exact format the airline portal expects.
+            </div>
+
+            <div class="det-actions hidden" id="detActionsRow">
+              <div class="copy-strip">
+                <span class="copy-label">Copy:</span>
+                <button type="button" class="btn btn-secondary btn-xs mono" id="copyFullBtn">016-12345675</button>
+                <button type="button" class="btn btn-secondary btn-xs mono" id="copySerialBtn">12345675</button>
+                <button type="button" class="btn btn-secondary btn-xs mono" id="copyCompactBtn">01612345675</button>
+              </div>
+              <div class="quick-links">
+                <button type="button" class="btn btn-secondary btn-xs" id="saveWatchlistBtn">+ Save to Watchlist</button>
+                <a href="https://www.utopiax.org/" target="_blank" rel="noopener" class="btn btn-secondary btn-xs" id="utopiaxBackupLink">Utopiax Backup &nearr;</a>
+                <a href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-xs hidden" id="carrierPortalLink">Carrier Portal &nearr;</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk Manifest Panel -->
+        <div id="bulkModePanel" class="hidden">
+          <label for="bulkInput" class="sr-only">Paste flight manifest, pre-alert email, or list of AWB numbers</label>
+          <textarea
+            id="bulkInput"
+            class="bulk-textarea"
+            placeholder="Paste an entire pre-alert email, flight manifest, or spreadsheet column containing AWBs (e.g., 016-12345675, 176 1234 5675, 02012345675)..."
+          ></textarea>
+          <div class="bulk-controls">
+            <div class="section-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="extractBulkBtn">Extract AWBs</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="openBulkFiveBtn" disabled>Open First 5 &nearr;</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="saveBulkAllBtn" disabled>Save All to Watchlist</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="exportBulkCsvBtn" disabled>Export CSV</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearBulkBtn">Clear</button>
+          </div>
+          <div id="bulkSummaryBar" class="det-meta hidden" style="margin-top: 10px;"></div>
+          <div id="bulkResultsList" class="bulk-results"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Monetization Placement #1: Zero-CLS Leaderboard Ad / Sponsor Slot -->
+    <aside class="ad-slot-banner" id="adSlotTop" aria-label="Sponsored placement">
+      <div>
+        <div class="ad-kicker">Sponsored &middot; Airfreight Placement (728&times;90 / Responsive)</div>
+        <div class="ad-headline">Put Your Air Cargo Brand in Front of Forwarders &amp; Dispatchers Daily</div>
+        <div class="ad-sub">High-intent freight forwarders, customs brokers, and airline cargo desks use AirTrack while routing live MAWBs.</div>
+      </div>
+      <div class="ad-cta-group">
+        <button type="button" class="btn btn-secondary btn-sm" id="reserveAdTopBtn">Sponsor This Spot</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="removeAdsProBtn">Go Ad-Free (Pro)</button>
+      </div>
+    </aside>
+
+    <!-- Section 2: Airfreight Shipment Watchlist -->
+    <section id="watchlist" class="section-block" aria-labelledby="watchlistHeading">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="watchlistHeading">Airfreight Shipment Watchlist</h2>
+          <p class="section-desc">Saved locally in your browser with editable route, flight/reference notes, and milestone status. Zero login required.</p>
+        </div>
+        <div class="section-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="copyWatchlistBtn">Copy Dispatch Notes</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="exportWatchlistCsvBtn">Export CSV</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="clearUnpinnedBtn">Clear Unpinned</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="filter-bar">
+          <div class="chip-group" id="watchlistFilterChips" role="group" aria-label="Filter watchlist by status">
+            <button type="button" class="filter-chip active" data-wl-filter="ALL">All</button>
+            <button type="button" class="filter-chip" data-wl-filter="PINNED">Pinned</button>
+            <button type="button" class="filter-chip" data-wl-filter="Booked">Booked</button>
+            <button type="button" class="filter-chip" data-wl-filter="In Transit">In Transit</button>
+            <button type="button" class="filter-chip" data-wl-filter="Arrived">Arrived</button>
+            <button type="button" class="filter-chip" data-wl-filter="Customs">Customs</button>
+            <button type="button" class="filter-chip" data-wl-filter="Delivered">Delivered</button>
+          </div>
+          <label for="watchlistSearch" class="sr-only">Search saved shipments</label>
+          <input type="search" id="watchlistSearch" class="search-input" placeholder="Filter by AWB, airline, route..." />
+        </div>
+
+        <div id="watchlistEmpty" class="empty-state">
+          No MAWBs saved on this device yet. Track or click <strong>+ Save to Watchlist</strong> above to start tracking your active flights.
+        </div>
+
+        <div class="table-scroll hidden" id="watchlistTableWrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 36px;">Pin</th>
+                <th>MAWB &amp; Carrier</th>
+                <th style="width: 130px;">Route (O&rarr;D)</th>
+                <th>Flight / Ref Note</th>
+                <th style="width: 130px;">Status</th>
+                <th style="width: 190px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="watchlistTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Airfreight Chargeable Weight & ULD Deck Estimator -->
+    <section id="calculator" class="section-block" aria-labelledby="calcHeading">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="calcHeading">Chargeable Weight &amp; Aircraft Deck Estimator</h2>
+          <p class="section-desc">Multi-line airfreight dimensional calculator with IATA 1:6000 / Express 1:5000 factors, density ratio, and lower-deck vs. main-deck height alerts.</p>
+        </div>
+        <div class="section-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="copyCalcSummaryBtn">Copy Quote Summary</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="resetCalcBtn">Clear Lines</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="calc-controls">
+          <div class="segmented" role="group" aria-label="Dimensional divisor">
+            <button type="button" class="segmented-btn active" id="divisor6000Btn">IATA Airfreight (1:6000)</button>
+            <button type="button" class="segmented-btn" id="divisor5000Btn">Express / Courier (1:5000)</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Measurement units">
+            <button type="button" class="segmented-btn active" id="unitMetricBtn">Metric (cm / kg)</button>
+            <button type="button" class="segmented-btn" id="unitImperialBtn">Imperial (in / lb)</button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 44px;">#</th>
+                <th>Pieces</th>
+                <th id="thLen">Length (cm)</th>
+                <th id="thWid">Width (cm)</th>
+                <th id="thHei">Height (cm)</th>
+                <th id="thWt">Line Gross Wt (kg)</th>
+                <th>Line CBM</th>
+                <th style="width: 42px;"></th>
+              </tr>
+            </thead>
+            <tbody id="calcTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Total Pieces</div>
+            <div class="kpi-value" id="kpiPieces">0</div>
+            <div class="kpi-sub" id="kpiCbm">0.000 CBM</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Gross Weight</div>
+            <div class="kpi-value" id="kpiGross">0.0 kg</div>
+            <div class="kpi-sub" id="kpiGrossAlt">0.0 lb</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Volumetric Wt</div>
+            <div class="kpi-value" id="kpiVol">0.0 kg</div>
+            <div class="kpi-sub" id="kpiVolAlt">0.0 lb</div>
+          </div>
+          <div class="kpi-box kpi-highlight">
+            <div class="kpi-label">Chargeable Weight</div>
+            <div class="kpi-value" id="kpiChargeable">0.0 kg</div>
+            <div class="kpi-sub" id="kpiRatingBasis">Enter dimensions</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Cargo Density</div>
+            <div class="kpi-value" id="kpiDensity">0 kg/m&sup3;</div>
+            <div class="kpi-sub">1:6000 = 166.7 kg/m&sup3;</div>
+          </div>
+        </div>
+
+        <div class="deck-banner" id="deckGuidanceBanner">
+          <span id="deckGuidanceText">Enter piece dimensions to check passenger lower-deck (160 cm) vs. main-deck freighter clearance.</span>
+          <span class="mono" id="deckMaxHeightBadge">Max H: 0 cm</span>
+        </div>
+
+        <details class="uld-details">
+          <summary>Standard Aircraft ULD Container &amp; Pallet Reference (LD3, LD7/PMC, LD9, Main-Deck)</summary>
+          <div class="table-scroll" style="margin-top: 10px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ULD Type</th>
+                  <th>Deck</th>
+                  <th>Max Dimensions (cm)</th>
+                  <th>Max Gross Wt</th>
+                  <th>Usable Volume</th>
+                  <th>Typical Aircraft</th>
+                </tr>
+              </thead>
+              <tbody id="uldRefTbody"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Dual Promo Strip: Sponsor Spotlight + Take a Break with Kingston Express -->
+    <section class="dual-promo-grid" aria-label="Featured sponsor and break lounge">
+      <div class="promo-card" id="adSlotMid">
+        <div>
+          <div class="ad-kicker">Sponsor Spotlight &middot; Available Placement</div>
+          <h3>Air Cargo Brokers, Charter Desks &amp; Freight Tech</h3>
+          <p>Reach airfreight teams daily while they validate MAWBs, check airline portals, and calculate chargeable weight. Clean, native, zero-tracker sponsorship.</p>
+        </div>
+        <div>
+          <button type="button" class="btn btn-secondary btn-sm" id="reserveAdMidBtn">Inquire About Sponsorship &rarr;</button>
+        </div>
+      </div>
+
+      <div class="promo-card break-card">
+        <div>
+          <div class="ad-kicker" style="color: var(--break-text);">Dispatch Break Lounge</div>
+          <h3>Need Five Minutes? Take a Break with Kingston Express</h3>
+          <p>Step away from flight delays, customs holds, and manifest checks for a quick breather on Kingston Express—then jump right back into your watchlist.</p>
+        </div>
+        <div>
+          <a
+            href="https://kingstonexpress.multimodaltrack.com/"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-sm"
+            style="background: var(--break-text); color: #ffffff;"
+            id="cardBreakLink"
+          >
+            &#9749; Open Kingston Express &nearr;
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Searchable IATA Airline Prefix Directory -->
+    <section id="airlines" class="section-block" aria-labelledby="airlinesHeading">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="airlinesHeading">IATA Airline Prefix &amp; Cargo Portal Directory</h2>
+          <p class="section-desc">Search by 3-digit prefix, 2-letter IATA code, or carrier name. Click any airline to load it into the router or open its cargo portal.</p>
+        </div>
+        <div class="section-actions">
+          <label for="carrierSortSelect" class="sr-only">Sort airlines</label>
+          <select id="carrierSortSelect" class="search-input" style="min-width: 170px;">
+            <option value="prefix">Sort: Prefix (001 &rarr; 999)</option>
+            <option value="name">Sort: Name (A &rarr; Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="filter-bar">
+          <div class="chip-group" id="regionFilterChips" role="group" aria-label="Filter airlines by region">
+            <button type="button" class="filter-chip active" data-region="ALL">All Regions</button>
+            <button type="button" class="filter-chip" data-region="NA">North America</button>
+            <button type="button" class="filter-chip" data-region="EU">Europe</button>
+            <button type="button" class="filter-chip" data-region="APAC">Asia-Pacific</button>
+            <button type="button" class="filter-chip" data-region="ME">Middle East</button>
+            <button type="button" class="filter-chip" data-region="LATAM">Latin America</button>
+            <button type="button" class="filter-chip" data-region="AF">Africa</button>
+            <button type="button" class="filter-chip" data-toggle="deeplink" id="filterDeepLinkChip">Direct Deep-Link</button>
+            <button type="button" class="filter-chip" data-toggle="freighter" id="filterFreighterChip">Freighter Fleet</button>
+          </div>
+          <label for="carrierSearchInput" class="sr-only">Search airlines</label>
+          <input type="search" id="carrierSearchInput" class="search-input" placeholder="Search prefix (176), IATA (EK), name..." />
+        </div>
+
+        <div class="det-meta" id="carrierCountMeta" style="margin-bottom: 12px;"></div>
+        <div class="carrier-grid" id="carrierDirectoryGrid"></div>
+      </div>
+    </section>
+
+    <!-- Section 5: Global Air Cargo Hub Lookup -->
+    <section id="airports" class="section-block" aria-labelledby="airportsHeading">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="airportsHeading">Global Air Cargo Hub Quick-Lookup</h2>
+          <p class="section-desc">Click any 3-letter IATA airport code to copy it instantly for pre-alerts, routing notes, or watchlists.</p>
+        </div>
+        <label for="airportSearchInput" class="sr-only">Search air cargo airports</label>
+        <input type="search" id="airportSearchInput" class="search-input" placeholder="Search IATA (HKG, ORD, FRA), city..." />
+      </div>
+
+      <div class="card">
+        <div class="airport-grid" id="airportGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>AirTrack</strong> (<span class="mono">air.multimodaltrack.com</span>) &mdash; Dedicated Airfreight Edition of
+        <a href="https://multimodaltrack.com/" target="_blank" rel="noopener">MultiModalTrack</a>.
+        <div style="margin-top: 4px; font-size: 12.5px; color: var(--text-muted);">
+          Local-first design: your AWBs, notes, and watchlists stay on your device. No login or tracking cookies required.
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://multimodaltrack.com/" target="_blank" rel="noopener">All Modes (Ocean/Ground/Parcel) &nearr;</a>
+        <a href="https://kingstonexpress.multimodaltrack.com/" target="_blank" rel="noopener">&#9749; Kingston Express &nearr;</a>
+        <button type="button" class="btn btn-ghost btn-xs" id="footerProBtn">AirTrack Pro</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="footerFeedbackBtn">Request Airline / Report Link</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: AirTrack Pro (Future Subscriptions & Waitlist) -->
+  <div class="modal-backdrop" id="proModal" role="dialog" aria-modal="true" aria-labelledby="proModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="proModalTitle">AirTrack Pro &mdash; Built for High-Volume Air Desks</h2>
+        <button type="button" class="icon-btn" data-close-modal="proModal" aria-label="Close modal">&times;</button>
+      </div>
+      <p style="margin: 0; font-size: 14px; color: var(--text-secondary);">
+        Core AWB validation, airline routing, and chargeable weight tools stay free forever (supported by clean sponsors). Upgrade to Pro when launched for ad-free team workflows and live milestone automation.
+      </p>
+
+      <div class="tier-grid">
+        <div class="tier-box">
+          <h3>Free &middot; $0/mo</h3>
+          <ul class="tier-list">
+            <li>92+ global cargo airlines</li>
+            <li>Mod-7 validation &amp; auto-fix</li>
+            <li>Bulk manifest extractor</li>
+            <li>Chargeable weight &amp; ULD check</li>
+            <li>Local browser watchlist</li>
+          </ul>
+        </div>
+        <div class="tier-box pro-box">
+          <h3>AirTrack Pro &middot; Early Access</h3>
+          <ul class="tier-list">
+            <li>100% ad-free workspace</li>
+            <li>Cloud-synced team watchlists</li>
+            <li>Automated AWB milestone alerts (RCS, DEP, ARR, RCF, DLV)</li>
+            <li>Unlimited CSV/Excel &amp; API webhooks</li>
+            <li>Priority airline portal updates</li>
+          </ul>
+        </div>
+      </div>
+
+      <form id="proWaitlistForm">
+        <div class="form-group">
+          <label for="waitlistEmail">Work Email</label>
+          <input type="email" id="waitlistEmail" class="form-control" placeholder="dispatch@yourforwarder.com" required />
+        </div>
+        <div class="form-group">
+          <label for="waitlistRole">Primary Role</label>
+          <select id="waitlistRole" class="form-control">
+            <option value="Freight Forwarder / Export-Import">Freight Forwarder / Export-Import</option>
+            <option value="Customs Broker">Customs Broker</option>
+            <option value="Shipper / Supply Chain">Shipper / Supply Chain</option>
+            <option value="Airline / GSSA / Handler">Airline / GSSA / Ground Handler</option>
+          </select>
+        </div>
+        <div id="waitlistStatusMsg" class="det-meta hidden" style="margin-bottom: 10px;"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" data-close-modal="proModal">Close</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="waitlistSubmitBtn">Join Pro Waitlist</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Feedback / Carrier Request / Sponsor Inquiry -->
+  <div class="modal-backdrop" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="feedbackModalTitle">Carrier Request, Broken Link &amp; Sponsorship</h2>
+        <button type="button" class="icon-btn" data-close-modal="feedbackModal" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="feedbackForm">
+        <div class="form-group">
+          <label for="fbTopic">Topic</label>
+          <select id="fbTopic" class="form-control">
+            <option value="Missing Airline Prefix">Missing Airline or IATA Prefix</option>
+            <option value="Broken or Outdated Portal Link">Broken or Outdated Carrier Link</option>
+            <option value="Sponsorship / Advertising Inquiry">Sponsorship / Advertising Inquiry</option>
+            <option value="Feature Request / General Feedback">Feature Request / General Feedback</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="fbRef">Prefix / Airline / Company (Optional)</label>
+          <input type="text" id="fbRef" class="form-control" placeholder="e.g. 176 Emirates or Company Name" />
+        </div>
+        <div class="form-group">
+          <label for="fbDetails">Details</label>
+          <textarea id="fbDetails" class="form-control" rows="4" placeholder="Share the working tracking URL, airline prefix, or sponsorship inquiry..." required></textarea>
+        </div>
+        <div id="fbStatusMsg" class="det-meta hidden" style="margin-bottom: 10px;"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <a href="mailto:feedback@multimodaltrack.com?subject=AirTrack%20Feedback" class="btn btn-ghost btn-sm" id="fbMailtoLink">Open in Email App &nearr;</a>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-secondary btn-sm" data-close-modal="feedbackModal">Close</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="fbSubmitBtn">Send Message</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

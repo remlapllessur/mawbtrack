@@ -1,0 +1,16 @@
+{
+  "name": "AirTrack — Airfreight AWB Router & Cargo Desk",
+  "short_name": "AirTrack",
+  "description": "Dedicated airfreight Air Waybill (MAWB) tracking router, Mod-7 validator, bulk manifest extractor, and chargeable weight calculator.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#1D4ED8",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

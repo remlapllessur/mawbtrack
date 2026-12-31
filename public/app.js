@@ -1,0 +1,1157 @@
+import { AIR_CARRIERS, UTOPIAX_URL, FEEDBACK_EMAIL } from './data/carriers.js';
+import { CARGO_AIRPORTS, ULD_SPECS } from './data/airports.js';
+import { parseSingleAwb, extractBulkAwbs, calculateChargeableWeight } from './data/awb-core.js';
+
+const STORAGE_KEYS = {
+  WATCHLIST: 'airtrack_watchlist_v1',
+  THEME: 'airtrack_theme_v1',
+};
+
+const STATUS_OPTIONS = ['Booked', 'In Transit', 'Arrived', 'Customs', 'Delivered'];
+
+// Application state
+const state = {
+  mode: 'single',
+  currentParsed: null,
+  bulkExtracted: { valid: [], invalid: [], totalFound: 0 },
+  watchlist: loadWatchlist(),
+  wlFilter: 'ALL',
+  wlSearch: '',
+  calc: {
+    divisor: 6000,
+    unitSystem: 'metric',
+    lines: [createEmptyCalcLine()],
+  },
+  dir: {
+    region: 'ALL',
+    deepLinkOnly: false,
+    freighterOnly: false,
+    sort: 'prefix',
+    search: '',
+  },
+  airportSearch: '',
+};
+
+function createEmptyCalcLine() {
+  return { pieces: '', length: '', width: '', height: '', weight: '' };
+}
+
+function loadWatchlist() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.WATCHLIST);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveWatchlist() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.WATCHLIST, JSON.stringify(state.watchlist));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+// ---------- Helpers ----------
+const $ = (id) => document.getElementById(id);
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+async function copyText(text, label) {
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(label ? `Copied ${label}: ${text}` : `Copied: ${text}`);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast(label ? `Copied ${label}: ${text}` : `Copied: ${text}`);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      ta.remove();
+    }
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function resolveCarrier(prefix, overridePrefix) {
+  const key = overridePrefix || prefix;
+  if (key && AIR_CARRIERS[key]) {
+    return { prefix: key, known: true, ...AIR_CARRIERS[key] };
+  }
+  return {
+    prefix: key || '---',
+    known: false,
+    name: key ? `Unknown IATA Prefix (${key})` : 'Unknown Carrier',
+    iata: '--',
+    region: 'ALL',
+    manualPaste: true,
+    copyFormat: 'full',
+    url: () => UTOPIAX_URL,
+    portal: UTOPIAX_URL,
+    hint: 'Prefix not in our primary airline list — opens Utopiax with full AWB copied.',
+  };
+}
+
+function getCopyPayload(parsed, carrier) {
+  if (!parsed || !parsed.serial) return '';
+  return carrier.copyFormat === 'full' ? parsed.full : parsed.serial;
+}
+
+function getTrackUrl(parsed, carrier) {
+  if (!parsed || !parsed.serial) return UTOPIAX_URL;
+  return carrier.url(parsed.prefix, parsed.serial, parsed.compact);
+}
+
+// ---------- Theme ----------
+function initTheme() {
+  const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+
+  $('themeToggleBtn')?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    localStorage.setItem(STORAGE_KEYS.THEME, next);
+    applyTheme(next);
+  });
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const sun = $('themeIconSun');
+  const moon = $('themeIconMoon');
+  if (sun && moon) {
+    sun.classList.toggle('hidden', theme !== 'dark');
+    moon.classList.toggle('hidden', theme === 'dark');
+  }
+}
+
+// ---------- Carrier Override Dropdown ----------
+function initCarrierDropdown() {
+  const select = $('carrierOverrideSelect');
+  if (!select) return;
+  const entries = Object.entries(AIR_CARRIERS).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const frag = document.createDocumentFragment();
+  for (const [prefix, c] of entries) {
+    const opt = document.createElement('option');
+    opt.value = prefix;
+    opt.textContent = `${c.name} (${prefix} / ${c.iata})`;
+    frag.appendChild(opt);
+  }
+  select.appendChild(frag);
+
+  const count = Object.keys(AIR_CARRIERS).length;
+  if ($('navAirlineCount')) $('navAirlineCount').textContent = String(count);
+  if ($('heroCarrierCount')) $('heroCarrierCount').textContent = String(count);
+}
+
+// ---------- Single MAWB Router ----------
+function updateSingleRouter() {
+  const raw = $('awbInput').value;
+  const override = $('carrierOverrideSelect').value;
+  const parsed = parseSingleAwb(raw);
+  state.currentParsed = parsed;
+
+  $('clearAwbBtn').classList.toggle('hidden', raw.length === 0);
+
+  const panel = $('detectionPanel');
+  const carrierEl = $('detCarrierName');
+  const prefixBadge = $('detPrefixBadge');
+  const mod7Badge = $('detMod7Badge');
+  const routeModeBadge = $('detRouteModeBadge');
+  const autoFixBtn = $('autoFixBtn');
+  const metaEl = $('detMetaText');
+  const actionsRow = $('detActionsRow');
+  const trackBtn = $('trackSubmitBtn');
+  const portalLink = $('carrierPortalLink');
+
+  panel.classList.remove('state-valid', 'state-warn', 'state-danger');
+  prefixBadge.classList.add('hidden');
+  mod7Badge.classList.add('hidden');
+  routeModeBadge.classList.add('hidden');
+  autoFixBtn.classList.add('hidden');
+  actionsRow.classList.add('hidden');
+  portalLink.classList.add('hidden');
+  trackBtn.disabled = true;
+
+  if (parsed.state === 'empty') {
+    carrierEl.textContent = 'Ready for Air Waybill';
+    metaEl.textContent =
+      'Paste any 11-digit AWB with or without hyphens. We validate the IATA Mod-7 check digit and copy the exact format the airline portal expects.';
+    return;
+  }
+
+  if (parsed.state === 'incomplete') {
+    const carrier = parsed.prefix.length === 3 ? resolveCarrier(parsed.prefix, override) : null;
+    carrierEl.textContent = carrier ? carrier.name : 'Typing Air Waybill...';
+    if (carrier && parsed.prefix.length === 3) {
+      prefixBadge.textContent = `${carrier.prefix} · ${carrier.iata}`;
+      prefixBadge.className = 'badge badge-accent mono';
+    }
+    metaEl.textContent = `Enter ${parsed.remaining} more digit${parsed.remaining === 1 ? '' : 's'} to complete the 11-digit MAWB.`;
+    return;
+  }
+
+  if (parsed.state === 'too_long') {
+    panel.classList.add('state-danger');
+    carrierEl.textContent = 'Too Many Digits for a Single MAWB';
+    metaEl.textContent = `Detected ${parsed.length} digits. Standard IATA MAWBs are 11 digits (3-digit prefix + 8-digit serial). Switch to Bulk Manifest Paste for multiple AWBs.`;
+    return;
+  }
+
+  // Full 11-digit AWB parsed (valid or invalid_mod7)
+  const carrier = resolveCarrier(parsed.prefix, override);
+  carrierEl.textContent = carrier.name;
+  prefixBadge.textContent = `${carrier.prefix}${carrier.iata !== '--' ? ' · ' + carrier.iata : ''}`;
+  prefixBadge.className = 'badge badge-accent mono';
+
+  if (parsed.valid) {
+    panel.classList.add('state-valid');
+    mod7Badge.textContent = `Valid Mod-7 (Check ${parsed.checkDigit})`;
+    mod7Badge.className = 'badge badge-success';
+  } else {
+    panel.classList.add('state-warn');
+    mod7Badge.textContent = `Check Digit Mismatch (Got ${parsed.checkDigit}, Expected ${parsed.expectedCheckDigit})`;
+    mod7Badge.className = 'badge badge-warn';
+    autoFixBtn.textContent = `Fix to ${parsed.autoFixedFull}`;
+    autoFixBtn.classList.remove('hidden');
+  }
+
+  const isDirect = !carrier.manualPaste && carrier.known;
+  routeModeBadge.textContent = isDirect ? 'Direct Deep-Link' : 'Clipboard + Portal';
+  routeModeBadge.className = isDirect ? 'badge badge-accent' : 'badge badge-neutral';
+
+  const copyWhat = carrier.copyFormat === 'full' ? `full AWB (${parsed.full})` : `8-digit serial (${parsed.serial})`;
+  if (carrier.hint) {
+    metaEl.textContent = carrier.hint;
+  } else if (isDirect) {
+    metaEl.textContent = `Launches ${carrier.name} tracking directly and copies ${copyWhat} to your clipboard.`;
+  } else {
+    metaEl.textContent = `Auto-copies ${copyWhat} to your clipboard and opens ${carrier.name} tracking portal for instant paste.`;
+  }
+
+  $('copyFullBtn').textContent = parsed.full;
+  $('copySerialBtn').textContent = parsed.serial;
+  $('copyCompactBtn').textContent = parsed.compact;
+
+  if (carrier.portal && carrier.portal !== UTOPIAX_URL) {
+    portalLink.href = carrier.portal;
+    portalLink.classList.remove('hidden');
+  }
+
+  actionsRow.classList.remove('hidden');
+  trackBtn.disabled = false;
+}
+
+function launchSingleTrack() {
+  const parsed = state.currentParsed;
+  if (!parsed || !parsed.serial) return;
+  const override = $('carrierOverrideSelect').value;
+  const carrier = resolveCarrier(parsed.prefix, override);
+  const payload = getCopyPayload(parsed, carrier);
+  const url = getTrackUrl(parsed, carrier);
+
+  copyText(payload, carrier.copyFormat === 'full' ? 'Full AWB' : 'Serial');
+  upsertWatchlistItem(parsed, carrier, false);
+  window.open(url, '_blank', 'noopener');
+}
+
+function initSingleRouter() {
+  $('awbInput').addEventListener('input', updateSingleRouter);
+  $('carrierOverrideSelect').addEventListener('change', updateSingleRouter);
+
+  $('clearAwbBtn').addEventListener('click', () => {
+    $('awbInput').value = '';
+    $('carrierOverrideSelect').value = '';
+    updateSingleRouter();
+    $('awbInput').focus();
+  });
+
+  $('autoFixBtn').addEventListener('click', () => {
+    if (state.currentParsed?.autoFixedFull) {
+      $('awbInput').value = state.currentParsed.autoFixedFull;
+      updateSingleRouter();
+      showToast(`Fixed Mod-7 check digit: ${state.currentParsed.full}`);
+    }
+  });
+
+  $('singleTrackForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    launchSingleTrack();
+  });
+
+  $('copyFullBtn').addEventListener('click', () => {
+    if (state.currentParsed?.full) copyText(state.currentParsed.full, 'Full AWB');
+  });
+  $('copySerialBtn').addEventListener('click', () => {
+    if (state.currentParsed?.serial) copyText(state.currentParsed.serial, '8-digit Serial');
+  });
+  $('copyCompactBtn').addEventListener('click', () => {
+    if (state.currentParsed?.compact) copyText(state.currentParsed.compact, 'Compact AWB');
+  });
+
+  $('utopiaxBackupLink').addEventListener('click', () => {
+    if (state.currentParsed?.full) {
+      copyText(state.currentParsed.full, 'Full AWB for Utopiax');
+    }
+  });
+
+  $('saveWatchlistBtn').addEventListener('click', () => {
+    const parsed = state.currentParsed;
+    if (!parsed?.serial) return;
+    const carrier = resolveCarrier(parsed.prefix, $('carrierOverrideSelect').value);
+    upsertWatchlistItem(parsed, carrier, true);
+    showToast(`Saved ${parsed.full} to Watchlist`);
+  });
+
+  document.querySelectorAll('.sample-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchMode('single');
+      $('carrierOverrideSelect').value = '';
+      $('awbInput').value = btn.dataset.sample || '';
+      updateSingleRouter();
+      $('awbInput').focus();
+    });
+  });
+}
+
+// ---------- Mode Tabs ----------
+function switchMode(mode) {
+  state.mode = mode;
+  const isSingle = mode === 'single';
+  $('tabSingleMode').classList.toggle('active', isSingle);
+  $('tabSingleMode').setAttribute('aria-selected', String(isSingle));
+  $('tabBulkMode').classList.toggle('active', !isSingle);
+  $('tabBulkMode').setAttribute('aria-selected', String(!isSingle));
+  $('singleModePanel').classList.toggle('hidden', !isSingle);
+  $('bulkModePanel').classList.toggle('hidden', isSingle);
+}
+
+// ---------- Bulk Manifest Extractor ----------
+function runBulkExtraction() {
+  const text = $('bulkInput').value;
+  const res = extractBulkAwbs(text);
+  state.bulkExtracted = res;
+
+  const summary = $('bulkSummaryBar');
+  const list = $('bulkResultsList');
+  const hasValid = res.valid.length > 0;
+
+  $('openBulkFiveBtn').disabled = !hasValid;
+  $('saveBulkAllBtn').disabled = !hasValid;
+  $('exportBulkCsvBtn').disabled = !hasValid;
+
+  if (res.totalFound === 0) {
+    summary.classList.remove('hidden');
+    summary.textContent = 'No 11-digit MAWB numbers detected in pasted text.';
+    list.innerHTML = '';
+    return;
+  }
+
+  summary.classList.remove('hidden');
+  summary.textContent = `Extracted ${res.valid.length} valid MAWB${res.valid.length === 1 ? '' : 's'}${
+    res.invalid.length > 0 ? ` and ${res.invalid.length} check-digit mismatch${res.invalid.length === 1 ? '' : 'es'}` : ''
+  }.`;
+
+  const rows = [];
+  for (const item of res.valid) {
+    const carrier = resolveCarrier(item.prefix);
+    const trackUrl = getTrackUrl(item, carrier);
+    rows.push(`
+      <div class="bulk-item">
+        <div class="det-identity">
+          <span class="mono" style="font-weight:700;">${escapeHtml(item.full)}</span>
+          <span class="badge badge-accent">${escapeHtml(carrier.name)}</span>
+          <span class="badge badge-success">Valid Mod-7</span>
+        </div>
+        <div class="quick-links">
+          <button type="button" class="btn btn-secondary btn-xs" data-bulk-copy="${escapeHtml(getCopyPayload(item, carrier))}">Copy</button>
+          <a href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" data-bulk-track="${escapeHtml(item.full)}">Track &nearr;</a>
+          <a href="${UTOPIAX_URL}" target="_blank" rel="noopener" class="btn btn-ghost btn-xs" data-bulk-utopiax="${escapeHtml(item.full)}">Utopiax &nearr;</a>
+        </div>
+      </div>
+    `);
+  }
+
+  for (const item of res.invalid) {
+    const carrier = resolveCarrier(item.prefix);
+    rows.push(`
+      <div class="bulk-item" style="border-color: var(--warn-border); background: var(--warn-soft);">
+        <div class="det-identity">
+          <span class="mono" style="font-weight:700;">${escapeHtml(item.full)}</span>
+          <span class="badge badge-neutral">${escapeHtml(carrier.name)}</span>
+          <span class="badge badge-warn">Invalid Mod-7 (Expected ${item.expectedCheckDigit})</span>
+        </div>
+        <div class="quick-links">
+          <button type="button" class="btn btn-soft btn-xs" data-bulk-fix-from="${escapeHtml(item.full)}" data-bulk-fix-to="${escapeHtml(item.autoFixedFull)}">
+            Fix &rarr; ${escapeHtml(item.autoFixedFull)}
+          </button>
+        </div>
+      </div>
+    `);
+  }
+
+  list.innerHTML = rows.join('');
+}
+
+function initBulkMode() {
+  $('tabSingleMode').addEventListener('click', () => switchMode('single'));
+  $('tabBulkMode').addEventListener('click', () => switchMode('bulk'));
+  $('extractBulkBtn').addEventListener('click', runBulkExtraction);
+
+  $('clearBulkBtn').addEventListener('click', () => {
+    $('bulkInput').value = '';
+    state.bulkExtracted = { valid: [], invalid: [], totalFound: 0 };
+    $('bulkSummaryBar').classList.add('hidden');
+    $('bulkResultsList').innerHTML = '';
+    $('openBulkFiveBtn').disabled = true;
+    $('saveBulkAllBtn').disabled = true;
+    $('exportBulkCsvBtn').disabled = true;
+  });
+
+  $('openBulkFiveBtn').addEventListener('click', () => {
+    const batch = state.bulkExtracted.valid.slice(0, 5);
+    batch.forEach((item) => {
+      const carrier = resolveCarrier(item.prefix);
+      window.open(getTrackUrl(item, carrier), '_blank', 'noopener');
+    });
+    showToast(`Opened ${batch.length} carrier tab${batch.length === 1 ? '' : 's'}`);
+  });
+
+  $('saveBulkAllBtn').addEventListener('click', () => {
+    let added = 0;
+    for (const item of state.bulkExtracted.valid) {
+      const carrier = resolveCarrier(item.prefix);
+      upsertWatchlistItem(item, carrier, false);
+      added++;
+    }
+    showToast(`Saved ${added} MAWB${added === 1 ? '' : 's'} to Watchlist`);
+  });
+
+  $('exportBulkCsvBtn').addEventListener('click', () => {
+    const lines = ['MAWB,Prefix,IATA,Airline,Mod7_Valid,Track_URL'];
+    for (const item of state.bulkExtracted.valid) {
+      const c = resolveCarrier(item.prefix);
+      lines.push(`"${item.full}","${item.prefix}","${c.iata}","${c.name.replace(/"/g, '""')}","TRUE","${getTrackUrl(item, c)}"`);
+    }
+    downloadFile('airtrack-bulk-mawbs.csv', lines.join('\n'), 'text/csv');
+  });
+
+  $('bulkResultsList').addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('[data-bulk-copy]');
+    if (copyBtn) {
+      copyText(copyBtn.dataset.bulkCopy, 'AWB');
+      return;
+    }
+    const utoBtn = e.target.closest('[data-bulk-utopiax]');
+    if (utoBtn) {
+      copyText(utoBtn.dataset.bulkUtopiax, 'Full AWB');
+      return;
+    }
+    const fixBtn = e.target.closest('[data-bulk-fix-from]');
+    if (fixBtn) {
+      const from = fixBtn.dataset.bulkFixFrom;
+      const to = fixBtn.dataset.bulkFixTo;
+      const raw = $('bulkInput').value;
+      const compactFrom = from.replace(/-/g, '');
+      $('bulkInput').value = raw.replace(from, to).replace(compactFrom, to);
+      runBulkExtraction();
+      showToast(`Fixed ${from} -> ${to}`);
+    }
+  });
+}
+
+// ---------- Watchlist ----------
+function upsertWatchlistItem(parsed, carrier, toastIfExists) {
+  const existing = state.watchlist.find((w) => w.full === parsed.full);
+  if (existing) {
+    existing.updatedAt = Date.now();
+    if (toastIfExists) showToast(`${parsed.full} is already in Watchlist`);
+  } else {
+    state.watchlist.unshift({
+      id: parsed.compact,
+      full: parsed.full,
+      prefix: parsed.prefix,
+      serial: parsed.serial,
+      compact: parsed.compact,
+      carrierName: carrier.name,
+      iata: carrier.iata,
+      route: '',
+      note: '',
+      status: 'In Transit',
+      pinned: false,
+      updatedAt: Date.now(),
+    });
+  }
+  saveWatchlist();
+  renderWatchlist();
+}
+
+function renderWatchlist() {
+  const tbody = $('watchlistTbody');
+  const empty = $('watchlistEmpty');
+  const wrap = $('watchlistTableWrap');
+
+  const q = state.wlSearch.trim().toLowerCase();
+  const filtered = state.watchlist
+    .filter((item) => {
+      if (state.wlFilter === 'PINNED' && !item.pinned) return false;
+      if (state.wlFilter !== 'ALL' && state.wlFilter !== 'PINNED' && item.status !== state.wlFilter) return false;
+      if (q) {
+        const hay = `${item.full} ${item.compact} ${item.carrierName} ${item.route} ${item.note}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
+
+  if (state.watchlist.length === 0) {
+    empty.textContent =
+      'No MAWBs saved on this device yet. Track or click + Save to Watchlist above to start tracking your active flights.';
+    empty.classList.remove('hidden');
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  if (filtered.length === 0) {
+    empty.textContent = 'No saved shipments match your current filter.';
+    empty.classList.remove('hidden');
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  empty.classList.add('hidden');
+  wrap.classList.remove('hidden');
+
+  tbody.innerHTML = filtered
+    .map((item) => {
+      const carrier = resolveCarrier(item.prefix);
+      const trackUrl = getTrackUrl(item, carrier);
+      const opts = STATUS_OPTIONS.map(
+        (s) => `<option value="${s}" ${item.status === s ? 'selected' : ''}>${s}</option>`
+      ).join('');
+      return `
+        <tr data-wl-id="${escapeHtml(item.id)}">
+          <td>
+            <button type="button" class="btn btn-ghost btn-xs" data-wl-action="pin" title="${item.pinned ? 'Unpin' : 'Pin'}">
+              ${item.pinned ? '&#9733;' : '&#9734;'}
+            </button>
+          </td>
+          <td>
+            <div class="mono" style="font-weight:700;">${escapeHtml(item.full)}</div>
+            <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(item.carrierName)}</div>
+          </td>
+          <td>
+            <input type="text" class="inline-field mono" data-wl-field="route" value="${escapeHtml(item.route)}" placeholder="ORD -> FRA" />
+          </td>
+          <td>
+            <input type="text" class="inline-field" data-wl-field="note" value="${escapeHtml(item.note)}" placeholder="Flight #, PO, shipper..." />
+          </td>
+          <td>
+            <select class="status-select" data-wl-field="status">${opts}</select>
+          </td>
+          <td>
+            <div class="quick-links">
+              <a href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" data-wl-action="track">Track &nearr;</a>
+              <button type="button" class="btn btn-secondary btn-xs" data-wl-action="copy">Copy</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-wl-action="delete" title="Remove">&times;</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+function initWatchlist() {
+  $('watchlistFilterChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-wl-filter]');
+    if (!chip) return;
+    state.wlFilter = chip.dataset.wlFilter;
+    document.querySelectorAll('#watchlistFilterChips .filter-chip').forEach((c) => {
+      c.classList.toggle('active', c === chip);
+    });
+    renderWatchlist();
+  });
+
+  $('watchlistSearch').addEventListener('input', (e) => {
+    state.wlSearch = e.target.value;
+    renderWatchlist();
+  });
+
+  $('watchlistTbody').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-wl-id]');
+    if (!tr) return;
+    const item = state.watchlist.find((w) => w.id === tr.dataset.wlId);
+    if (!item) return;
+
+    const btn = e.target.closest('[data-wl-action]');
+    if (!btn) return;
+    const action = btn.dataset.wlAction;
+
+    if (action === 'pin') {
+      item.pinned = !item.pinned;
+      saveWatchlist();
+      renderWatchlist();
+    } else if (action === 'copy') {
+      const carrier = resolveCarrier(item.prefix);
+      copyText(getCopyPayload(item, carrier), 'AWB');
+    } else if (action === 'track') {
+      const carrier = resolveCarrier(item.prefix);
+      copyText(getCopyPayload(item, carrier), 'AWB');
+    } else if (action === 'delete') {
+      state.watchlist = state.watchlist.filter((w) => w.id !== item.id);
+      saveWatchlist();
+      renderWatchlist();
+      showToast(`Removed ${item.full}`);
+    }
+  });
+
+  $('watchlistTbody').addEventListener('change', (e) => {
+    const tr = e.target.closest('tr[data-wl-id]');
+    if (!tr) return;
+    const field = e.target.dataset.wlField;
+    if (!field) return;
+    const item = state.watchlist.find((w) => w.id === tr.dataset.wlId);
+    if (!item) return;
+    item[field] = e.target.value;
+    item.updatedAt = Date.now();
+    saveWatchlist();
+  });
+
+  $('copyWatchlistBtn').addEventListener('click', () => {
+    if (state.watchlist.length === 0) {
+      showToast('Watchlist is empty');
+      return;
+    }
+    const text = state.watchlist
+      .map(
+        (w) =>
+          `${w.full} | ${w.carrierName} | ${w.route || 'Route N/A'} | ${w.status}${w.note ? ' | ' + w.note : ''}`
+      )
+      .join('\n');
+    copyText(text, 'Dispatch Notes');
+  });
+
+  $('exportWatchlistCsvBtn').addEventListener('click', () => {
+    if (state.watchlist.length === 0) {
+      showToast('Watchlist is empty');
+      return;
+    }
+    const rows = ['MAWB,Carrier,Route,Status,Note,Pinned'];
+    for (const w of state.watchlist) {
+      rows.push(
+        `"${w.full}","${w.carrierName.replace(/"/g, '""')}","${(w.route || '').replace(/"/g, '""')}","${w.status}","${(
+          w.note || ''
+        ).replace(/"/g, '""')}","${w.pinned}"`
+      );
+    }
+    downloadFile('airtrack-watchlist.csv', rows.join('\n'), 'text/csv');
+  });
+
+  $('clearUnpinnedBtn').addEventListener('click', () => {
+    const before = state.watchlist.length;
+    state.watchlist = state.watchlist.filter((w) => w.pinned);
+    saveWatchlist();
+    renderWatchlist();
+    showToast(`Cleared ${before - state.watchlist.length} unpinned shipment(s)`);
+  });
+
+  renderWatchlist();
+}
+
+// ---------- Chargeable Weight & ULD Estimator ----------
+function renderCalcTable() {
+  const isImp = state.calc.unitSystem === 'imperial';
+  const lenUnit = isImp ? 'in' : 'cm';
+  const wtUnit = isImp ? 'lb' : 'kg';
+
+  $('thLen').textContent = `Length (${lenUnit})`;
+  $('thWid').textContent = `Width (${lenUnit})`;
+  $('thHei').textContent = `Height (${lenUnit})`;
+  $('thWt').textContent = `Line Gross Wt (${wtUnit})`;
+
+  const tbody = $('calcTbody');
+  tbody.innerHTML = state.calc.lines
+    .map(
+      (line, idx) => `
+      <tr data-calc-idx="${idx}">
+        <td class="mono" style="color:var(--text-muted);">${idx + 1}</td>
+        <td><input type="number" min="0" step="1" class="calc-input" data-calc-field="pieces" value="${escapeHtml(line.pieces)}" placeholder="1" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="length" value="${escapeHtml(line.length)}" placeholder="120" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="width" value="${escapeHtml(line.width)}" placeholder="80" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="height" value="${escapeHtml(line.height)}" placeholder="100" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="weight" value="${escapeHtml(line.weight)}" placeholder="250" /></td>
+        <td class="mono" id="calcLineCbm_${idx}">0.000</td>
+        <td>
+          ${
+            state.calc.lines.length > 1
+              ? `<button type="button" class="btn btn-ghost btn-xs" data-calc-remove="${idx}" aria-label="Remove row">&times;</button>`
+              : ''
+          }
+        </td>
+      </tr>
+    `
+    )
+    .join('');
+
+  recalcDisplay();
+}
+
+function recalcDisplay() {
+  const res = calculateChargeableWeight(state.calc.lines, {
+    unitSystem: state.calc.unitSystem,
+    divisor: state.calc.divisor,
+  });
+
+  res.lineResults.forEach((lr, idx) => {
+    const cell = $(`calcLineCbm_${idx}`);
+    if (cell) cell.textContent = lr.lineCbm.toFixed(3);
+  });
+
+  const isImp = state.calc.unitSystem === 'imperial';
+  $('kpiPieces').textContent = String(res.totalPieces);
+  $('kpiCbm').textContent = `${res.totalCbm.toFixed(3)} CBM`;
+
+  if (isImp) {
+    $('kpiGross').textContent = `${res.totalGrossLb.toFixed(1)} lb`;
+    $('kpiGrossAlt').textContent = `${res.totalGrossKg.toFixed(1)} kg`;
+    $('kpiVol').textContent = `${res.volumetricLb.toFixed(1)} lb`;
+    $('kpiVolAlt').textContent = `${res.volumetricKg.toFixed(1)} kg`;
+    $('kpiChargeable').textContent = `${res.chargeableLb.toFixed(1)} lb`;
+  } else {
+    $('kpiGross').textContent = `${res.totalGrossKg.toFixed(1)} kg`;
+    $('kpiGrossAlt').textContent = `${res.totalGrossLb.toFixed(1)} lb`;
+    $('kpiVol').textContent = `${res.volumetricKg.toFixed(1)} kg`;
+    $('kpiVolAlt').textContent = `${res.volumetricLb.toFixed(1)} lb`;
+    $('kpiChargeable').textContent = `${res.chargeableKg.toFixed(1)} kg`;
+  }
+
+  $('kpiRatingBasis').textContent =
+    res.chargeableKg > 0 ? `${res.ratingBasis} (1:${state.calc.divisor})` : 'Enter dimensions';
+  $('kpiDensity').textContent = `${Math.round(res.densityKgPerCbm)} kg/m³`;
+
+  const banner = $('deckGuidanceBanner');
+  banner.classList.remove('level-ok', 'level-info', 'level-warn', 'level-danger');
+  if (res.maxHeightCm > 0) {
+    banner.classList.add(`level-${res.deckLevel}`);
+    $('deckGuidanceText').textContent = res.deckGuidance;
+  } else {
+    $('deckGuidanceText').textContent =
+      'Enter piece dimensions to check passenger lower-deck (160 cm) vs. main-deck freighter clearance.';
+  }
+  $('deckMaxHeightBadge').textContent = `Max H: ${Math.round(res.maxHeightCm)} cm`;
+}
+
+function initCalculator() {
+  // Populate ULD reference table
+  $('uldRefTbody').innerHTML = ULD_SPECS.map(
+    (u) => `
+    <tr>
+      <td class="mono" style="font-weight:700;">${escapeHtml(u.code)}</td>
+      <td><span class="badge ${u.deck === 'Main Deck' ? 'badge-warn' : 'badge-neutral'}">${escapeHtml(u.deck)}</span></td>
+      <td class="mono">${u.maxL} &times; ${u.maxW} &times; ${u.maxH}</td>
+      <td class="mono">${u.maxGrossKg.toLocaleString()} kg</td>
+      <td class="mono">${u.volumeCbm.toFixed(1)} CBM</td>
+      <td>${escapeHtml(u.aircraft)}</td>
+    </tr>
+  `
+  ).join('');
+
+  $('divisor6000Btn').addEventListener('click', () => {
+    state.calc.divisor = 6000;
+    $('divisor6000Btn').classList.add('active');
+    $('divisor5000Btn').classList.remove('active');
+    recalcDisplay();
+  });
+
+  $('divisor5000Btn').addEventListener('click', () => {
+    state.calc.divisor = 5000;
+    $('divisor5000Btn').classList.add('active');
+    $('divisor6000Btn').classList.remove('active');
+    recalcDisplay();
+  });
+
+  $('unitMetricBtn').addEventListener('click', () => {
+    state.calc.unitSystem = 'metric';
+    $('unitMetricBtn').classList.add('active');
+    $('unitImperialBtn').classList.remove('active');
+    renderCalcTable();
+  });
+
+  $('unitImperialBtn').addEventListener('click', () => {
+    state.calc.unitSystem = 'imperial';
+    $('unitImperialBtn').classList.add('active');
+    $('unitMetricBtn').classList.remove('active');
+    renderCalcTable();
+  });
+
+  $('calcTbody').addEventListener('input', (e) => {
+    const tr = e.target.closest('tr[data-calc-idx]');
+    if (!tr) return;
+    const idx = Number(tr.dataset.calcIdx);
+    const field = e.target.dataset.calcField;
+    if (!field || !state.calc.lines[idx]) return;
+
+    state.calc.lines[idx][field] = e.target.value;
+
+    // Auto-add a new blank row when the user starts typing in the last row
+    if (idx === state.calc.lines.length - 1 && e.target.value.trim() !== '') {
+      state.calc.lines.push(createEmptyCalcLine());
+      const newIdx = state.calc.lines.length - 1;
+      const newRow = document.createElement('tr');
+      newRow.dataset.calcIdx = String(newIdx);
+      newRow.innerHTML = `
+        <td class="mono" style="color:var(--text-muted);">${newIdx + 1}</td>
+        <td><input type="number" min="0" step="1" class="calc-input" data-calc-field="pieces" value="" placeholder="1" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="length" value="" placeholder="120" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="width" value="" placeholder="80" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="height" value="" placeholder="100" /></td>
+        <td><input type="number" min="0" step="0.1" class="calc-input" data-calc-field="weight" value="" placeholder="250" /></td>
+        <td class="mono" id="calcLineCbm_${newIdx}">0.000</td>
+        <td><button type="button" class="btn btn-ghost btn-xs" data-calc-remove="${newIdx}" aria-label="Remove row">&times;</button></td>
+      `;
+      $('calcTbody').appendChild(newRow);
+    }
+
+    recalcDisplay();
+  });
+
+  $('calcTbody').addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-calc-remove]');
+    if (!rm) return;
+    const idx = Number(rm.dataset.calcRemove);
+    state.calc.lines.splice(idx, 1);
+    if (state.calc.lines.length === 0) state.calc.lines.push(createEmptyCalcLine());
+    renderCalcTable();
+  });
+
+  $('resetCalcBtn').addEventListener('click', () => {
+    state.calc.lines = [createEmptyCalcLine()];
+    renderCalcTable();
+  });
+
+  $('copyCalcSummaryBtn').addEventListener('click', () => {
+    const res = calculateChargeableWeight(state.calc.lines, {
+      unitSystem: state.calc.unitSystem,
+      divisor: state.calc.divisor,
+    });
+    const summary = [
+      `AirTrack Airfreight Quote Summary (1:${state.calc.divisor})`,
+      `Pieces: ${res.totalPieces} | Volume: ${res.totalCbm.toFixed(3)} CBM`,
+      `Gross Weight: ${res.totalGrossKg.toFixed(1)} kg (${res.totalGrossLb.toFixed(1)} lb)`,
+      `Volumetric Weight: ${res.volumetricKg.toFixed(1)} kg (${res.volumetricLb.toFixed(1)} lb)`,
+      `Chargeable Weight: ${res.chargeableKg.toFixed(1)} kg (${res.chargeableLb.toFixed(1)} lb) — ${res.ratingBasis}`,
+      `Deck Clearance: ${res.deckGuidance} (Max H: ${Math.round(res.maxHeightCm)} cm)`,
+    ].join('\n');
+    copyText(summary, 'Quote Summary');
+  });
+
+  renderCalcTable();
+}
+
+// ---------- Airline Directory ----------
+function renderCarrierDirectory() {
+  const q = state.dir.search.trim().toLowerCase();
+  const entries = Object.entries(AIR_CARRIERS).filter(([prefix, c]) => {
+    if (state.dir.region !== 'ALL' && c.region !== state.dir.region) return false;
+    if (state.dir.deepLinkOnly && c.manualPaste) return false;
+    if (state.dir.freighterOnly && !c.freighter) return false;
+    if (q) {
+      const hay = `${prefix} ${c.iata} ${c.name} ${c.region}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  entries.sort((a, b) => {
+    if (state.dir.sort === 'name') return a[1].name.localeCompare(b[1].name);
+    return a[0].localeCompare(b[0]);
+  });
+
+  $('carrierCountMeta').textContent = `Showing ${entries.length} of ${Object.keys(AIR_CARRIERS).length} air cargo airlines`;
+
+  $('carrierDirectoryGrid').innerHTML = entries
+    .map(([prefix, c]) => {
+      const isDirect = !c.manualPaste;
+      return `
+        <article class="carrier-card">
+          <div>
+            <div class="carrier-card-top">
+              <span class="carrier-prefix">${escapeHtml(prefix)}</span>
+              <span class="badge badge-neutral mono">${escapeHtml(c.iata)}</span>
+            </div>
+            <div class="carrier-name">${escapeHtml(c.name)}</div>
+            <div class="carrier-tags">
+              <span class="badge ${isDirect ? 'badge-accent' : 'badge-neutral'}">${
+                isDirect ? 'Direct Deep-Link' : 'Portal + Copy'
+              }</span>
+              ${c.freighter ? '<span class="badge badge-success">Freighter</span>' : ''}
+            </div>
+          </div>
+          <div class="carrier-card-actions">
+            <button type="button" class="btn btn-secondary btn-xs" data-select-prefix="${escapeHtml(prefix)}">Use in Router</button>
+            <a href="${escapeHtml(c.portal || UTOPIAX_URL)}" target="_blank" rel="noopener" class="btn btn-ghost btn-xs">Portal &nearr;</a>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+function initCarrierDirectory() {
+  $('regionFilterChips').addEventListener('click', (e) => {
+    const regionBtn = e.target.closest('[data-region]');
+    if (regionBtn) {
+      state.dir.region = regionBtn.dataset.region;
+      document.querySelectorAll('#regionFilterChips [data-region]').forEach((b) => {
+        b.classList.toggle('active', b === regionBtn);
+      });
+      renderCarrierDirectory();
+      return;
+    }
+
+    const toggleBtn = e.target.closest('[data-toggle]');
+    if (toggleBtn) {
+      if (toggleBtn.dataset.toggle === 'deeplink') {
+        state.dir.deepLinkOnly = !state.dir.deepLinkOnly;
+        toggleBtn.classList.toggle('active', state.dir.deepLinkOnly);
+      } else if (toggleBtn.dataset.toggle === 'freighter') {
+        state.dir.freighterOnly = !state.dir.freighterOnly;
+        toggleBtn.classList.toggle('active', state.dir.freighterOnly);
+      }
+      renderCarrierDirectory();
+    }
+  });
+
+  $('carrierSearchInput').addEventListener('input', (e) => {
+    state.dir.search = e.target.value;
+    renderCarrierDirectory();
+  });
+
+  $('carrierSortSelect').addEventListener('change', (e) => {
+    state.dir.sort = e.target.value;
+    renderCarrierDirectory();
+  });
+
+  $('carrierDirectoryGrid').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-select-prefix]');
+    if (!btn) return;
+    const prefix = btn.dataset.selectPrefix;
+    switchMode('single');
+    $('carrierOverrideSelect').value = prefix;
+    if (!$('awbInput').value.trim()) {
+      $('awbInput').value = `${prefix}-`;
+    }
+    updateSingleRouter();
+    $('router').scrollIntoView({ behavior: 'smooth' });
+    $('awbInput').focus();
+    showToast(`Selected ${AIR_CARRIERS[prefix]?.name || prefix}`);
+  });
+
+  renderCarrierDirectory();
+}
+
+// ---------- Cargo Airports Lookup ----------
+function renderAirports() {
+  const q = state.airportSearch.trim().toLowerCase();
+  const list = CARGO_AIRPORTS.filter((a) => {
+    if (!q) return true;
+    return `${a.code} ${a.name} ${a.city} ${a.country} ${a.region}`.toLowerCase().includes(q);
+  }).slice(0, q ? 60 : 24);
+
+  $('airportGrid').innerHTML = list
+    .map(
+      (a) => `
+      <button type="button" class="airport-card" data-copy-iata="${escapeHtml(a.code)}" title="Click to copy ${escapeHtml(a.code)}">
+        <div>
+          <div class="airport-city">${escapeHtml(a.city)}</div>
+          <div class="airport-name">${escapeHtml(a.name)}</div>
+        </div>
+        <span class="airport-code">${escapeHtml(a.code)}</span>
+      </button>
+    `
+    )
+    .join('');
+}
+
+function initAirports() {
+  $('airportSearchInput').addEventListener('input', (e) => {
+    state.airportSearch = e.target.value;
+    renderAirports();
+  });
+
+  $('airportGrid').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-copy-iata]');
+    if (!card) return;
+    copyText(card.dataset.copyIata, 'IATA Airport');
+  });
+
+  renderAirports();
+}
+
+// ---------- Modals (Pro Waitlist & Feedback/Sponsor) ----------
+function openModal(id) {
+  const el = $(id);
+  if (el) el.classList.add('open');
+}
+
+function closeModal(id) {
+  const el = $(id);
+  if (el) el.classList.remove('open');
+}
+
+function initModals() {
+  ['openProBtn', 'removeAdsProBtn', 'footerProBtn'].forEach((id) => {
+    $(id)?.addEventListener('click', () => openModal('proModal'));
+  });
+
+  ['reserveAdTopBtn', 'reserveAdMidBtn'].forEach((id) => {
+    $(id)?.addEventListener('click', () => {
+      $('fbTopic').value = 'Sponsorship / Advertising Inquiry';
+      openModal('feedbackModal');
+    });
+  });
+
+  $('footerFeedbackBtn')?.addEventListener('click', () => {
+    $('fbTopic').value = 'Missing Airline Prefix';
+    openModal('feedbackModal');
+  });
+
+  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+  });
+
+  document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) backdrop.classList.remove('open');
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+    }
+  });
+
+  $('proWaitlistForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('waitlistEmail').value.trim();
+    const role = $('waitlistRole').value;
+    const status = $('waitlistStatusMsg');
+    const btn = $('waitlistSubmitBtn');
+    btn.disabled = true;
+
+    try {
+      const resp = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, role }),
+      });
+      const data = await resp.json();
+      status.classList.remove('hidden');
+      status.textContent = data.message || data.error || 'Request received.';
+      if (resp.ok) {
+        $('waitlistEmail').value = '';
+        showToast('Joined AirTrack Pro waitlist');
+      }
+    } catch {
+      status.classList.remove('hidden');
+      status.textContent = `Saved locally — you can also email ${FEEDBACK_EMAIL} for Pro early access.`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('feedbackForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const topic = $('fbTopic').value;
+    const reference = $('fbRef').value.trim();
+    const details = $('fbDetails').value.trim();
+    const status = $('fbStatusMsg');
+    const btn = $('fbSubmitBtn');
+    btn.disabled = true;
+
+    // Keep mailto link synced
+    const mailBody = encodeURIComponent(`Topic: ${topic}\nRef: ${reference}\n\n${details}`);
+    $('fbMailtoLink').href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('AirTrack: ' + topic)}&body=${mailBody}`;
+
+    try {
+      const resp = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, reference, details }),
+      });
+      const data = await resp.json();
+      status.classList.remove('hidden');
+      status.textContent = data.message || data.error || 'Message sent.';
+      if (resp.ok) {
+        $('fbRef').value = '';
+        $('fbDetails').value = '';
+        showToast('Feedback sent — thank you!');
+      }
+    } catch {
+      status.classList.remove('hidden');
+      status.textContent = `Offline fallback: click "Open in Email App" to email ${FEEDBACK_EMAIL}.`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// ---------- Boot ----------
+function init() {
+  initTheme();
+  initCarrierDropdown();
+  initSingleRouter();
+  initBulkMode();
+  initWatchlist();
+  initCalculator();
+  initCarrierDirectory();
+  initAirports();
+  initModals();
+  updateSingleRouter();
+}
+
+init();
