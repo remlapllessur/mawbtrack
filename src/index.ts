@@ -28,7 +28,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 }
 
 function sanitizeHeader(value: string): string {
-  return value.replace(/[\r\n]+/g, ' ').trim();
+  return String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
 }
 
 function buildMimeMessage(opts: {
@@ -88,7 +88,8 @@ export default {
     if (url.pathname === '/api/health') {
       return jsonResponse({
         ok: true,
-        service: 'air-multimodaltrack',
+        service: 'mawbtrack',
+        brand: 'MAWBTrack',
         domain: url.hostname,
         supportEmail: SUPPORT_FROM,
         hasDb: Boolean(env.DB),
@@ -136,6 +137,7 @@ export default {
             role,
             saved,
             emailed: emailRes.sent,
+            emailError: emailRes.error,
             ts: new Date().toISOString(),
           })
         );
@@ -197,6 +199,7 @@ export default {
             reference,
             saved,
             emailed: emailRes.sent,
+            emailError: emailRes.error,
             ts: new Date().toISOString(),
           })
         );

@@ -1,9 +1,9 @@
 {
-  "name": "air-multimodaltrack",
+  "name": "mawbtrack",
   "version": "1.0.0",
   "type": "module",
   "private": true,
-  "description": "AirTrack (air.multimodaltrack.com) — Dedicated Airfreight AWB Router, Mod-7 Validator, Chargeable Weight & ULD Calculator on Cloudflare Workers.",
+  "description": "MAWBTrack (mawbtrack.com) — Dedicated airfreight Master Air Waybill (MAWB) tracker, IATA Mod-7 validator, bulk manifest extractor, watchlist, and chargeable weight & ULD calculator on Cloudflare Workers.",
   "scripts": {
     "dev": "wrangler dev --port 8787",
     "deploy": "wrangler deploy",
