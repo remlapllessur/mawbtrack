@@ -1,5 +1,5 @@
-import { AIR_CARRIERS, UTOPIAX_URL, FEEDBACK_EMAIL } from './data/carriers.js';
-import { CARGO_AIRPORTS, ULD_SPECS } from './data/airports.js';
+import { AIR_CARRIERS, FEEDBACK_EMAIL } from './data/carriers.js';
+import { ULD_SPECS } from './data/airports.js';
 import { parseSingleAwb, extractBulkAwbs, calculateChargeableWeight } from './data/awb-core.js';
 
 const STORAGE_KEYS = {
@@ -29,7 +29,6 @@ const state = {
     sort: 'prefix',
     search: '',
   },
-  airportSearch: '',
 };
 
 function createEmptyCalcLine() {
@@ -115,9 +114,9 @@ function resolveCarrier(prefix, overridePrefix) {
     region: 'ALL',
     manualPaste: true,
     copyFormat: 'full',
-    url: () => UTOPIAX_URL,
-    portal: UTOPIAX_URL,
-    hint: 'Prefix not in our primary airline list — opens Utopiax with full AWB copied.',
+    url: () => '',
+    portal: '',
+    hint: 'Prefix not in our airline directory — select the operating carrier from the dropdown or request this airline below.',
   };
 }
 
@@ -127,7 +126,7 @@ function getCopyPayload(parsed, carrier) {
 }
 
 function getTrackUrl(parsed, carrier) {
-  if (!parsed || !parsed.serial) return UTOPIAX_URL;
+  if (!parsed || !parsed.serial || !carrier.known) return '';
   return carrier.url(parsed.prefix, parsed.serial, parsed.compact);
 }
 
@@ -263,13 +262,13 @@ function updateSingleRouter() {
   $('copySerialBtn').textContent = parsed.serial;
   $('copyCompactBtn').textContent = parsed.compact;
 
-  if (carrier.portal && carrier.portal !== UTOPIAX_URL) {
+  if (carrier.portal) {
     portalLink.href = carrier.portal;
     portalLink.classList.remove('hidden');
   }
 
   actionsRow.classList.remove('hidden');
-  trackBtn.disabled = false;
+  trackBtn.disabled = !carrier.known;
 }
 
 function launchSingleTrack() {
@@ -277,8 +276,12 @@ function launchSingleTrack() {
   if (!parsed || !parsed.serial) return;
   const override = $('carrierOverrideSelect').value;
   const carrier = resolveCarrier(parsed.prefix, override);
-  const payload = getCopyPayload(parsed, carrier);
   const url = getTrackUrl(parsed, carrier);
+  if (!url) {
+    showToast('Select an airline carrier from the dropdown to track');
+    return;
+  }
+  const payload = getCopyPayload(parsed, carrier);
 
   copyText(payload, carrier.copyFormat === 'full' ? 'Full AWB' : 'Serial');
   upsertWatchlistItem(parsed, carrier, false);
@@ -317,12 +320,6 @@ function initSingleRouter() {
   });
   $('copyCompactBtn').addEventListener('click', () => {
     if (state.currentParsed?.compact) copyText(state.currentParsed.compact, 'Compact AWB');
-  });
-
-  $('utopiaxBackupLink').addEventListener('click', () => {
-    if (state.currentParsed?.full) {
-      copyText(state.currentParsed.full, 'Full AWB for Utopiax');
-    }
   });
 
   $('saveWatchlistBtn').addEventListener('click', () => {
@@ -395,8 +392,11 @@ function runBulkExtraction() {
         </div>
         <div class="quick-links">
           <button type="button" class="btn btn-secondary btn-xs" data-bulk-copy="${escapeHtml(getCopyPayload(item, carrier))}">Copy</button>
-          <a href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" data-bulk-track="${escapeHtml(item.full)}">Track &nearr;</a>
-          <a href="${UTOPIAX_URL}" target="_blank" rel="noopener" class="btn btn-ghost btn-xs" data-bulk-utopiax="${escapeHtml(item.full)}">Utopiax &nearr;</a>
+          ${
+            trackUrl
+              ? `<a href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" data-bulk-track="${escapeHtml(item.full)}">Track &nearr;</a>`
+              : ''
+          }
         </div>
       </div>
     `);
@@ -439,10 +439,12 @@ function initBulkMode() {
   });
 
   $('openBulkFiveBtn').addEventListener('click', () => {
-    const batch = state.bulkExtracted.valid.slice(0, 5);
-    batch.forEach((item) => {
-      const carrier = resolveCarrier(item.prefix);
-      window.open(getTrackUrl(item, carrier), '_blank', 'noopener');
+    const batch = state.bulkExtracted.valid
+      .map((item) => ({ item, url: getTrackUrl(item, resolveCarrier(item.prefix)) }))
+      .filter((entry) => Boolean(entry.url))
+      .slice(0, 5);
+    batch.forEach(({ url }) => {
+      window.open(url, '_blank', 'noopener');
     });
     showToast(`Opened ${batch.length} carrier tab${batch.length === 1 ? '' : 's'}`);
   });
@@ -470,11 +472,6 @@ function initBulkMode() {
     const copyBtn = e.target.closest('[data-bulk-copy]');
     if (copyBtn) {
       copyText(copyBtn.dataset.bulkCopy, 'AWB');
-      return;
-    }
-    const utoBtn = e.target.closest('[data-bulk-utopiax]');
-    if (utoBtn) {
-      copyText(utoBtn.dataset.bulkUtopiax, 'Full AWB');
       return;
     }
     const fixBtn = e.target.closest('[data-bulk-fix-from]');
@@ -560,14 +557,24 @@ function renderWatchlist() {
         (s) => `<option value="${s}" ${item.status === s ? 'selected' : ''}>${s}</option>`
       ).join('');
       return `
-        <tr data-wl-id="${escapeHtml(item.id)}">
+        <tr data-wl-id="${escapeHtml(item.id)}" class="${item.pinned ? 'row-pinned' : ''}">
           <td>
-            <button type="button" class="btn btn-ghost btn-xs" data-wl-action="pin" title="${item.pinned ? 'Unpin' : 'Pin'}">
+            <button
+              type="button"
+              class="pin-btn ${item.pinned ? 'is-pinned' : ''}"
+              data-wl-action="pin"
+              aria-pressed="${item.pinned ? 'true' : 'false'}"
+              aria-label="${item.pinned ? 'Unpin shipment' : 'Pin shipment'}"
+              title="${item.pinned ? 'Pinned — click to unpin' : 'Click to pin shipment'}"
+            >
               ${item.pinned ? '&#9733;' : '&#9734;'}
             </button>
           </td>
           <td>
-            <div class="mono" style="font-weight:700;">${escapeHtml(item.full)}</div>
+            <div class="awb-row-head">
+              <span class="mono" style="font-weight:700;">${escapeHtml(item.full)}</span>
+              ${item.pinned ? '<span class="badge badge-warn">Pinned</span>' : ''}
+            </div>
             <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(item.carrierName)}</div>
           </td>
           <td>
@@ -581,7 +588,11 @@ function renderWatchlist() {
           </td>
           <td>
             <div class="quick-links">
-              <a href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" data-wl-action="track">Track &nearr;</a>
+              ${
+                trackUrl
+                  ? `<a href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-xs" data-wl-action="track">Track &nearr;</a>`
+                  : ''
+              }
               <button type="button" class="btn btn-secondary btn-xs" data-wl-action="copy">Copy</button>
               <button type="button" class="btn btn-ghost btn-xs" data-wl-action="delete" title="Remove">&times;</button>
             </div>
@@ -622,6 +633,7 @@ function initWatchlist() {
       item.pinned = !item.pinned;
       saveWatchlist();
       renderWatchlist();
+      showToast(item.pinned ? `Pinned ${item.full}` : `Unpinned ${item.full}`);
     } else if (action === 'copy') {
       const carrier = resolveCarrier(item.prefix);
       copyText(getCopyPayload(item, carrier), 'AWB');
@@ -659,7 +671,7 @@ function initWatchlist() {
           `${w.full} | ${w.carrierName} | ${w.route || 'Route N/A'} | ${w.status}${w.note ? ' | ' + w.note : ''}`
       )
       .join('\n');
-    copyText(text, 'Dispatch Notes');
+    copyText(text, 'Watchlist');
   });
 
   $('exportWatchlistCsvBtn').addEventListener('click', () => {
@@ -919,8 +931,8 @@ function renderCarrierDirectory() {
             </div>
           </div>
           <div class="carrier-card-actions">
-            <button type="button" class="btn btn-secondary btn-xs" data-select-prefix="${escapeHtml(prefix)}">Use in Router</button>
-            <a href="${escapeHtml(c.portal || UTOPIAX_URL)}" target="_blank" rel="noopener" class="btn btn-ghost btn-xs">Portal &nearr;</a>
+            <button type="button" class="btn btn-secondary btn-xs" data-select-prefix="${escapeHtml(prefix)}">Use in Tracker</button>
+            <a href="${escapeHtml(c.portal)}" target="_blank" rel="noopener" class="btn btn-ghost btn-xs">Portal &nearr;</a>
           </div>
         </article>
       `;
@@ -979,44 +991,6 @@ function initCarrierDirectory() {
   });
 
   renderCarrierDirectory();
-}
-
-// ---------- Cargo Airports Lookup ----------
-function renderAirports() {
-  const q = state.airportSearch.trim().toLowerCase();
-  const list = CARGO_AIRPORTS.filter((a) => {
-    if (!q) return true;
-    return `${a.code} ${a.name} ${a.city} ${a.country} ${a.region}`.toLowerCase().includes(q);
-  }).slice(0, q ? 60 : 24);
-
-  $('airportGrid').innerHTML = list
-    .map(
-      (a) => `
-      <button type="button" class="airport-card" data-copy-iata="${escapeHtml(a.code)}" title="Click to copy ${escapeHtml(a.code)}">
-        <div>
-          <div class="airport-city">${escapeHtml(a.city)}</div>
-          <div class="airport-name">${escapeHtml(a.name)}</div>
-        </div>
-        <span class="airport-code">${escapeHtml(a.code)}</span>
-      </button>
-    `
-    )
-    .join('');
-}
-
-function initAirports() {
-  $('airportSearchInput').addEventListener('input', (e) => {
-    state.airportSearch = e.target.value;
-    renderAirports();
-  });
-
-  $('airportGrid').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-copy-iata]');
-    if (!card) return;
-    copyText(card.dataset.copyIata, 'IATA Airport');
-  });
-
-  renderAirports();
 }
 
 // ---------- Modals (Pro Waitlist & Feedback/Sponsor) ----------
@@ -1149,7 +1123,6 @@ function init() {
   initWatchlist();
   initCalculator();
   initCarrierDirectory();
-  initAirports();
   initModals();
   updateSingleRouter();
 }

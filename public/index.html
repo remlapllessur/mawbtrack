@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AirTrack — Airfreight AWB Tracking Router, Mod-7 Validator &amp; Chargeable Weight Calculator</title>
-  <meta name="description" content="Track any Master Air Waybill (MAWB) across 90+ global air cargo airlines. Instant IATA Mod-7 check-digit validation, smart clipboard formatting, bulk manifest extraction, Utopiax backup, and airfreight chargeable weight &amp; ULD clearance calculator." />
+  <title>AirTrack — Airfreight AWB Tracker, Mod-7 Validator &amp; Chargeable Weight Calculator</title>
+  <meta name="description" content="Track any Master Air Waybill (MAWB) across 92 global air cargo airlines. Instant IATA Mod-7 check-digit validation, smart clipboard formatting, bulk manifest extraction, and airfreight chargeable weight &amp; ULD clearance calculator." />
   <link rel="canonical" href="https://air.multimodaltrack.com/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="manifest" href="/manifest.json" />
@@ -13,11 +13,11 @@
   <!-- Open Graph & Social -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://air.multimodaltrack.com/" />
-  <meta property="og:title" content="AirTrack — Airfreight AWB Tracking Router &amp; Cargo Desk" />
-  <meta property="og:description" content="Validate IATA Mod-7 check digits, auto-copy the exact AWB format each airline requires, and route directly across 90+ air cargo carriers." />
+  <meta property="og:title" content="AirTrack — Airfreight AWB Tracker &amp; Cargo Desk" />
+  <meta property="og:description" content="Validate IATA Mod-7 check digits, auto-copy the exact AWB format each airline requires, and track directly across 92 air cargo carriers." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="AirTrack — Airfreight AWB Tracking Router &amp; Cargo Desk" />
-  <meta name="twitter:description" content="Dedicated airfreight AWB router, bulk manifest extractor, watchlist, and chargeable weight / ULD calculator." />
+  <meta name="twitter:title" content="AirTrack — Airfreight AWB Tracker &amp; Cargo Desk" />
+  <meta name="twitter:description" content="Dedicated airfreight AWB tracker, bulk manifest extractor, watchlist, and chargeable weight / ULD calculator." />
 
   <!-- Structured Data -->
   <script type="application/ld+json">
@@ -28,7 +28,7 @@
       "url": "https://air.multimodaltrack.com/",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Any",
-      "description": "Dedicated airfreight Air Waybill (MAWB) tracking router with IATA Mod-7 check-digit validation, 90+ global cargo airlines, bulk manifest extraction, and chargeable weight & ULD deck clearance calculator.",
+      "description": "Dedicated airfreight Air Waybill (MAWB) tracker with IATA Mod-7 check-digit validation, 92 global cargo airlines, bulk manifest extraction, and chargeable weight & ULD deck clearance calculator.",
       "offers": {
         "@type": "Offer",
         "price": "0",
@@ -62,11 +62,10 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#router" class="nav-link">AWB Router</a>
+        <a href="#router" class="nav-link">AWB Tracker</a>
         <a href="#watchlist" class="nav-link">Watchlist</a>
         <a href="#calculator" class="nav-link">Chargeable Wt</a>
-        <a href="#airlines" class="nav-link">Airlines (<span id="navAirlineCount">91</span>)</a>
-        <a href="#airports" class="nav-link">Cargo Hubs</a>
+        <a href="#airlines" class="nav-link">Airlines (<span id="navAirlineCount">92</span>)</a>
       </nav>
 
       <div class="header-actions">
@@ -105,14 +104,14 @@
     <section id="router" aria-labelledby="heroTitle">
       <div class="hero-intro">
         <div>
-          <h1 class="hero-title" id="heroTitle">Airfreight AWB Tracking &amp; Cargo Desk</h1>
+          <h1 class="hero-title" id="heroTitle">Airfreight AWB Tracker &amp; Cargo Desk</h1>
           <p class="hero-subtitle">
-            Paste any 11-digit Master Air Waybill (MAWB) to verify IATA Mod-7 check digits, auto-copy the exact format each carrier portal requires, and launch directly—with one-click Utopiax backup.
+            Paste any 11-digit Master Air Waybill (MAWB) to verify IATA Mod-7 check digits, auto-copy the exact format each carrier portal requires, and launch directly into the airline's tracker.
           </p>
         </div>
         <div class="hero-stats" aria-label="Platform capabilities">
           <div class="hero-stat">
-            <span class="hero-stat-val" id="heroCarrierCount">91</span>
+            <span class="hero-stat-val" id="heroCarrierCount">92</span>
             <span class="hero-stat-label">Airlines</span>
           </div>
           <div class="hero-stat">
@@ -197,7 +196,6 @@
               </div>
               <div class="quick-links">
                 <button type="button" class="btn btn-secondary btn-xs" id="saveWatchlistBtn">+ Save to Watchlist</button>
-                <a href="https://www.utopiax.org/" target="_blank" rel="noopener" class="btn btn-secondary btn-xs" id="utopiaxBackupLink">Utopiax Backup &nearr;</a>
                 <a href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-xs hidden" id="carrierPortalLink">Carrier Portal &nearr;</a>
               </div>
             </div>
@@ -248,7 +246,7 @@
           <p class="section-desc">Saved locally in your browser with editable route, flight/reference notes, and milestone status. Zero login required.</p>
         </div>
         <div class="section-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="copyWatchlistBtn">Copy Dispatch Notes</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="copyWatchlistBtn">Copy Watchlist</button>
           <button type="button" class="btn btn-secondary btn-sm" id="exportWatchlistCsvBtn">Export CSV</button>
           <button type="button" class="btn btn-ghost btn-sm" id="clearUnpinnedBtn">Clear Unpinned</button>
         </div>
@@ -428,7 +426,7 @@
       <div class="section-header">
         <div>
           <h2 class="section-title" id="airlinesHeading">IATA Airline Prefix &amp; Cargo Portal Directory</h2>
-          <p class="section-desc">Search by 3-digit prefix, 2-letter IATA code, or carrier name. Click any airline to load it into the router or open its cargo portal.</p>
+          <p class="section-desc">Search by 3-digit prefix, 2-letter IATA code, or carrier name. Click any airline to load it into the tracker or open its cargo portal.</p>
         </div>
         <div class="section-actions">
           <label for="carrierSortSelect" class="sr-only">Sort airlines</label>
@@ -458,22 +456,6 @@
 
         <div class="det-meta" id="carrierCountMeta" style="margin-bottom: 12px;"></div>
         <div class="carrier-grid" id="carrierDirectoryGrid"></div>
-      </div>
-    </section>
-
-    <!-- Section 5: Global Air Cargo Hub Lookup -->
-    <section id="airports" class="section-block" aria-labelledby="airportsHeading">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title" id="airportsHeading">Global Air Cargo Hub Quick-Lookup</h2>
-          <p class="section-desc">Click any 3-letter IATA airport code to copy it instantly for pre-alerts, routing notes, or watchlists.</p>
-        </div>
-        <label for="airportSearchInput" class="sr-only">Search air cargo airports</label>
-        <input type="search" id="airportSearchInput" class="search-input" placeholder="Search IATA (HKG, ORD, FRA), city..." />
-      </div>
-
-      <div class="card">
-        <div class="airport-grid" id="airportGrid"></div>
       </div>
     </section>
   </main>

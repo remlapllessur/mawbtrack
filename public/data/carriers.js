@@ -13,7 +13,6 @@
  *  - hint: Optional operator tip displayed when carrier is matched
  */
 
-export const UTOPIAX_URL = 'https://www.utopiax.org/';
 export const KINGSTON_EXPRESS_URL = 'https://kingstonexpress.multimodaltrack.com/';
 export const FEEDBACK_EMAIL = 'feedback@multimodaltrack.com';
 
@@ -258,9 +257,9 @@ export const AIR_CARRIERS = {
     freighter: true,
     manualPaste: true,
     copyFormat: 'full',
-    url: () => UTOPIAX_URL,
+    url: () => 'https://cargo.ceair.com/',
     portal: 'https://cargo.ceair.com/',
-    hint: 'China Cargo (112) portal is unreliable — opens Utopiax with full AWB copied.',
+    hint: 'Full AWB auto-copied for China Cargo Airlines portal.',
   },
   '114': {
     name: 'El Al Cargo',
@@ -484,9 +483,9 @@ export const AIR_CARRIERS = {
     region: 'APAC',
     manualPaste: true,
     copyFormat: 'full',
-    url: () => UTOPIAX_URL,
+    url: () => 'https://www.fijiairways.com/en-us/freight/',
     portal: 'https://www.fijiairways.com/en-us/freight/',
-    hint: 'Opens Utopiax with full AWB copied (carrier site linked under Carrier Portal).',
+    hint: 'Full AWB auto-copied for Fiji Airways Freight portal.',
   },
   '272': {
     name: 'Kalitta Air',
@@ -504,9 +503,9 @@ export const AIR_CARRIERS = {
     freighter: true,
     manualPaste: true,
     copyFormat: 'full',
-    url: () => UTOPIAX_URL,
+    url: () => 'https://www.airhongkong.com.hk/',
     portal: 'https://www.airhongkong.com.hk/',
-    hint: 'DHL/Cathay express freighter — opens Utopiax with full AWB copied.',
+    hint: 'Full AWB auto-copied for Air Hong Kong portal.',
   },
   '297': {
     name: 'China Airlines Cargo',
@@ -552,9 +551,9 @@ export const AIR_CARRIERS = {
     freighter: true,
     manualPaste: true,
     copyFormat: 'full',
-    url: () => UTOPIAX_URL,
+    url: () => 'https://www.atlasair.com/',
     portal: 'https://www.atlasair.com/',
-    hint: 'Atlas Air has no public tracker on its corporate homepage — routed via Utopiax with full AWB copied.',
+    hint: 'Full AWB auto-copied for Atlas Air portal.',
   },
   '390': {
     name: 'Aegean Airlines Cargo',
@@ -705,9 +704,9 @@ export const AIR_CARRIERS = {
     freighter: true,
     manualPaste: true,
     copyFormat: 'full',
-    url: () => UTOPIAX_URL,
+    url: () => 'https://cargo.ceair.com/',
     portal: 'https://cargo.ceair.com/',
-    hint: 'China Eastern (781) portal is frequently slow overseas — opens Utopiax with full AWB copied.',
+    hint: 'Full AWB auto-copied for China Eastern Cargo portal.',
   },
   '784': {
     name: 'China Southern Cargo',
@@ -767,9 +766,9 @@ export const AIR_CARRIERS = {
     freighter: true,
     manualPaste: true,
     copyFormat: 'full',
-    url: () => UTOPIAX_URL,
+    url: () => 'https://www.sf-airlines.com/',
     portal: 'https://www.sf-airlines.com/',
-    hint: 'SF Airlines (921) — opens Utopiax with full AWB copied.',
+    hint: 'Full AWB auto-copied for SF Airlines portal.',
   },
   '932': {
     name: 'Virgin Atlantic Cargo',
