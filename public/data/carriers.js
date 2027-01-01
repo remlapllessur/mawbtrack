@@ -192,7 +192,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://freight.qantas.com/en-au#panel-track-freight',
     portal: 'https://freight.qantas.com/en-au#panel-track-freight',
-    hint: 'Qantas Freight requires the full AWB including prefix — auto-copied for you.',
+    hint: 'Qantas Freight requires the full MAWB including prefix — auto-copied for you.',
   },
   '082': {
     name: 'Brussels Airlines Cargo',
@@ -218,7 +218,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://www.airnewzealandcargo.com/',
     portal: 'https://www.airnewzealandcargo.com/',
-    hint: 'Air New Zealand Cargo requires the full AWB including prefix — auto-copied for you.',
+    hint: 'Air New Zealand Cargo requires the full MAWB including prefix — auto-copied for you.',
   },
   '098': {
     name: 'Air India Cargo',
@@ -261,7 +261,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://cargo.ceair.com/',
     portal: 'https://cargo.ceair.com/',
-    hint: 'Full AWB auto-copied for China Cargo Airlines portal.',
+    hint: 'Full MAWB auto-copied for China Cargo Airlines portal.',
   },
   '114': {
     name: 'El Al Cargo',
@@ -373,7 +373,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://www.cargolux.com/track-and-trace/',
     portal: 'https://www.cargolux.com/track-and-trace/',
-    hint: 'Cargolux requires the full hyphenated AWB (prefix + serial) — auto-copied for you.',
+    hint: 'Cargolux requires the full hyphenated MAWB (prefix + serial) — auto-copied for you.',
   },
   '173': {
     name: 'Hawaiian Airlines Cargo',
@@ -410,7 +410,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://prd.intcgo.ana.co.jp/icargoneoportal/app/main/#/app',
     portal: 'https://prd.intcgo.ana.co.jp/icargoneoportal/app/main/#/app',
-    hint: 'ANA Cargo iCargo portal requires the full AWB including prefix — auto-copied for you.',
+    hint: 'ANA Cargo iCargo portal requires the full MAWB including prefix — auto-copied for you.',
   },
   '217': {
     name: 'Thai Airways Cargo',
@@ -508,7 +508,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://www.airhongkong.com.hk/',
     portal: 'https://www.airhongkong.com.hk/',
-    hint: 'Full AWB auto-copied for Air Hong Kong portal.',
+    hint: 'Full MAWB auto-copied for Air Hong Kong portal.',
   },
   '297': {
     name: 'China Airlines Cargo',
@@ -708,7 +708,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://cargo.ceair.com/',
     portal: 'https://cargo.ceair.com/',
-    hint: 'Full AWB auto-copied for China Eastern Cargo portal.',
+    hint: 'Full MAWB auto-copied for China Eastern Cargo portal.',
   },
   '784': {
     name: 'China Southern Cargo',
@@ -771,7 +771,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://www.sf-airlines.com/',
     portal: 'https://www.sf-airlines.com/',
-    hint: 'Full AWB auto-copied for SF Airlines portal.',
+    hint: 'Full MAWB auto-copied for SF Airlines portal.',
   },
   '932': {
     name: 'Virgin Atlantic Cargo',
@@ -791,7 +791,7 @@ export const AIR_CARRIERS = {
     copyFormat: 'full',
     url: () => 'https://www.nca.aero/e/service/tracking.html',
     portal: 'https://www.nca.aero/e/service/tracking.html',
-    hint: 'NCA all-cargo fleet — full AWB auto-copied for quick paste.',
+    hint: 'NCA all-cargo fleet — full MAWB auto-copied for quick paste.',
   },
   '988': {
     name: 'Asiana Cargo',

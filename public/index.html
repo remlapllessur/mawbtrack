@@ -62,7 +62,7 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#router" class="nav-link">AWB Tracker</a>
+        <a href="#router" class="nav-link">MAWB Tracker</a>
         <a href="#watchlist" class="nav-link">Watchlist</a>
         <a href="#calculator" class="nav-link">Chargeable Wt</a>
         <a href="#airlines" class="nav-link">Airlines (<span id="navAirlineCount">92</span>)</a>
@@ -104,7 +104,7 @@
     <section id="router" aria-labelledby="heroTitle">
       <div class="hero-intro">
         <div>
-          <h1 class="hero-title" id="heroTitle">Airfreight AWB Tracker &amp; Cargo Desk</h1>
+          <h1 class="hero-title" id="heroTitle">Airfreight MAWB Tracker &amp; Cargo Desk</h1>
           <p class="hero-subtitle">
             Paste any 11-digit Master Air Waybill (MAWB) to verify IATA Mod-7 check digits, auto-copy the exact format each carrier portal requires, and launch directly into the airline's tracker.
           </p>
@@ -184,7 +184,7 @@
             </div>
 
             <div class="det-meta" id="detMetaText">
-              Paste any 11-digit AWB with or without hyphens. We validate the IATA Mod-7 check digit and copy the exact format the airline portal expects.
+              Paste any 11-digit MAWB with or without hyphens. We validate the IATA Mod-7 check digit and copy the exact format the airline portal expects.
             </div>
 
             <div class="det-actions hidden" id="detActionsRow">
@@ -204,15 +204,15 @@
 
         <!-- Bulk Manifest Panel -->
         <div id="bulkModePanel" class="hidden">
-          <label for="bulkInput" class="sr-only">Paste flight manifest, pre-alert email, or list of AWB numbers</label>
+          <label for="bulkInput" class="sr-only">Paste flight manifest, pre-alert email, or list of MAWB numbers</label>
           <textarea
             id="bulkInput"
             class="bulk-textarea"
-            placeholder="Paste an entire pre-alert email, flight manifest, or spreadsheet column containing AWBs (e.g., 016-12345675, 176 1234 5675, 02012345675)..."
+            placeholder="Paste an entire pre-alert email, flight manifest, or spreadsheet column containing MAWBs (e.g., 016-12345675, 176 1234 5675, 02012345675)..."
           ></textarea>
           <div class="bulk-controls">
             <div class="section-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="extractBulkBtn">Extract AWBs</button>
+              <button type="button" class="btn btn-primary btn-sm" id="extractBulkBtn">Extract MAWBs</button>
               <button type="button" class="btn btn-secondary btn-sm" id="openBulkFiveBtn" disabled>Open First 5 &nearr;</button>
               <button type="button" class="btn btn-secondary btn-sm" id="saveBulkAllBtn" disabled>Save All to Watchlist</button>
               <button type="button" class="btn btn-secondary btn-sm" id="exportBulkCsvBtn" disabled>Export CSV</button>
@@ -264,7 +264,7 @@
             <button type="button" class="filter-chip" data-wl-filter="Delivered">Delivered</button>
           </div>
           <label for="watchlistSearch" class="sr-only">Search saved shipments</label>
-          <input type="search" id="watchlistSearch" class="search-input" placeholder="Filter by AWB, airline, route..." />
+          <input type="search" id="watchlistSearch" class="search-input" placeholder="Filter by MAWB, airline, route..." />
         </div>
 
         <div id="watchlistEmpty" class="empty-state">
@@ -464,9 +464,9 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>MAWBTrack</strong> (<span class="mono">mawbtrack.com</span>) &mdash; Dedicated Airfreight AWB Tracker &amp; Cargo Desk.
+        <strong>MAWBTrack</strong> (<span class="mono">mawbtrack.com</span>) &mdash; Dedicated Airfreight MAWB Tracker &amp; Cargo Desk.
         <div style="margin-top: 4px; font-size: 12.5px; color: var(--text-muted);">
-          Free tier is local-first: your AWBs, notes, and watchlists stay in your browser with no login required. Optional cloud sync and team alerts coming with Pro.
+          Free tier is local-first: your MAWBs, notes, and watchlists stay in your browser with no login required. Optional cloud sync and team alerts coming with Pro.
         </div>
       </div>
       <div class="footer-links">
@@ -485,7 +485,7 @@
         <button type="button" class="icon-btn" data-close-modal="proModal" aria-label="Close modal">&times;</button>
       </div>
       <p style="margin: 0; font-size: 14px; color: var(--text-secondary);">
-        Core AWB validation, airline routing, and chargeable weight tools stay free forever (supported by clean sponsors). Upgrade to Pro when launched for ad-free team workflows and live milestone automation.
+        Core MAWB validation, airline routing, and chargeable weight tools stay free forever (supported by clean sponsors). Upgrade to Pro when launched for ad-free team workflows and live milestone automation.
       </p>
 
       <div class="tier-grid">
@@ -504,7 +504,7 @@
           <ul class="tier-list">
             <li>100% ad-free workspace</li>
             <li>Cloud-synced team watchlists</li>
-            <li>Automated AWB milestone alerts (RCS, DEP, ARR, RCF, DLV)</li>
+            <li>Automated MAWB milestone alerts (RCS, DEP, ARR, RCF, DLV)</li>
             <li>Unlimited CSV/Excel &amp; API webhooks</li>
             <li>Priority airline portal updates</li>
           </ul>

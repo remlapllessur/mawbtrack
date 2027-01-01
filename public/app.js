@@ -203,15 +203,15 @@ function updateSingleRouter() {
   trackBtn.disabled = true;
 
   if (parsed.state === 'empty') {
-    carrierEl.textContent = 'Ready for Air Waybill';
+    carrierEl.textContent = 'Ready for Master Air Waybill';
     metaEl.textContent =
-      'Paste any 11-digit AWB with or without hyphens. We validate the IATA Mod-7 check digit and copy the exact format the airline portal expects.';
+      'Paste any 11-digit MAWB with or without hyphens. We validate the IATA Mod-7 check digit and copy the exact format the airline portal expects.';
     return;
   }
 
   if (parsed.state === 'incomplete') {
     const carrier = parsed.prefix.length === 3 ? resolveCarrier(parsed.prefix, override) : null;
-    carrierEl.textContent = carrier ? carrier.name : 'Typing Air Waybill...';
+    carrierEl.textContent = carrier ? carrier.name : 'Typing Master Air Waybill...';
     if (carrier && parsed.prefix.length === 3) {
       prefixBadge.textContent = `${carrier.prefix} · ${carrier.iata}`;
       prefixBadge.className = 'badge badge-accent mono';
@@ -223,11 +223,11 @@ function updateSingleRouter() {
   if (parsed.state === 'too_long') {
     panel.classList.add('state-danger');
     carrierEl.textContent = 'Too Many Digits for a Single MAWB';
-    metaEl.textContent = `Detected ${parsed.length} digits. Standard IATA MAWBs are 11 digits (3-digit prefix + 8-digit serial). Switch to Bulk Manifest Paste for multiple AWBs.`;
+    metaEl.textContent = `Detected ${parsed.length} digits. Standard IATA MAWBs are 11 digits (3-digit prefix + 8-digit serial). Switch to Bulk Manifest Paste for multiple MAWBs.`;
     return;
   }
 
-  // Full 11-digit AWB parsed (valid or invalid_mod7)
+  // Full 11-digit MAWB parsed (valid or invalid_mod7)
   const carrier = resolveCarrier(parsed.prefix, override);
   carrierEl.textContent = carrier.name;
   prefixBadge.textContent = `${carrier.prefix}${carrier.iata !== '--' ? ' · ' + carrier.iata : ''}`;
@@ -249,7 +249,7 @@ function updateSingleRouter() {
   routeModeBadge.textContent = isDirect ? 'Instant Track' : 'Auto-Copy + Portal';
   routeModeBadge.className = isDirect ? 'badge badge-accent' : 'badge badge-neutral';
 
-  const copyWhat = carrier.copyFormat === 'full' ? `full AWB (${parsed.full})` : `8-digit serial (${parsed.serial})`;
+  const copyWhat = carrier.copyFormat === 'full' ? `full MAWB (${parsed.full})` : `8-digit serial (${parsed.serial})`;
   if (carrier.hint) {
     metaEl.textContent = carrier.hint;
   } else if (isDirect) {
@@ -283,7 +283,7 @@ function launchSingleTrack() {
   }
   const payload = getCopyPayload(parsed, carrier);
 
-  copyText(payload, carrier.copyFormat === 'full' ? 'Full AWB' : 'Serial');
+  copyText(payload, carrier.copyFormat === 'full' ? 'Full MAWB' : 'Serial');
   upsertWatchlistItem(parsed, carrier, false);
   window.open(url, '_blank', 'noopener');
 }
@@ -313,13 +313,13 @@ function initSingleRouter() {
   });
 
   $('copyFullBtn').addEventListener('click', () => {
-    if (state.currentParsed?.full) copyText(state.currentParsed.full, 'Full AWB');
+    if (state.currentParsed?.full) copyText(state.currentParsed.full, 'Full MAWB');
   });
   $('copySerialBtn').addEventListener('click', () => {
     if (state.currentParsed?.serial) copyText(state.currentParsed.serial, '8-digit Serial');
   });
   $('copyCompactBtn').addEventListener('click', () => {
-    if (state.currentParsed?.compact) copyText(state.currentParsed.compact, 'Compact AWB');
+    if (state.currentParsed?.compact) copyText(state.currentParsed.compact, 'Compact MAWB');
   });
 
   $('saveWatchlistBtn').addEventListener('click', () => {
@@ -493,7 +493,7 @@ function initBulkMode() {
     }
     const copyBtn = e.target.closest('[data-bulk-copy]');
     if (copyBtn) {
-      copyText(copyBtn.dataset.bulkCopy, 'AWB');
+      copyText(copyBtn.dataset.bulkCopy, 'MAWB');
       return;
     }
     const fixBtn = e.target.closest('[data-bulk-fix-from]');
@@ -658,10 +658,10 @@ function initWatchlist() {
       showToast(item.pinned ? `Pinned ${item.full}` : `Unpinned ${item.full}`);
     } else if (action === 'copy') {
       const carrier = resolveCarrier(item.prefix);
-      copyText(getCopyPayload(item, carrier), 'AWB');
+      copyText(getCopyPayload(item, carrier), 'MAWB');
     } else if (action === 'track') {
       const carrier = resolveCarrier(item.prefix);
-      copyText(getCopyPayload(item, carrier), 'AWB');
+      copyText(getCopyPayload(item, carrier), 'MAWB');
     } else if (action === 'delete') {
       state.watchlist = state.watchlist.filter((w) => w.id !== item.id);
       saveWatchlist();
