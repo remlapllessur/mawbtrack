@@ -246,7 +246,7 @@ function updateSingleRouter() {
   }
 
   const isDirect = !carrier.manualPaste && carrier.known;
-  routeModeBadge.textContent = isDirect ? 'Direct Deep-Link' : 'Clipboard + Portal';
+  routeModeBadge.textContent = isDirect ? 'Instant Track' : 'Auto-Copy + Portal';
   routeModeBadge.className = isDirect ? 'badge badge-accent' : 'badge badge-neutral';
 
   const copyWhat = carrier.copyFormat === 'full' ? `full AWB (${parsed.full})` : `8-digit serial (${parsed.serial})`;
@@ -925,7 +925,7 @@ function renderCarrierDirectory() {
             <div class="carrier-name">${escapeHtml(c.name)}</div>
             <div class="carrier-tags">
               <span class="badge ${isDirect ? 'badge-accent' : 'badge-neutral'}">${
-                isDirect ? 'Direct Deep-Link' : 'Portal + Copy'
+                isDirect ? 'Instant Track' : 'Auto-Copy + Portal'
               }</span>
               ${c.freighter ? '<span class="badge badge-success">Freighter</span>' : ''}
             </div>

@@ -3,7 +3,7 @@
 Dedicated airfreight Master Air Waybill (MAWB) tracker, IATA Mod-7 check-digit validator, bulk manifest extractor, local-first shipment watchlist, and chargeable weight & ULD deck clearance calculator — deployed on Cloudflare Workers.
 
 ## Features
-- **92 Global Cargo Airlines**: Direct deep-links where supported, smart clipboard formatting (`serial8` vs. `full` AWB), and carrier portal hints.
+- **92 Global Cargo Airlines**: Instant Track links where supported, Auto-Copy + Portal formatting (`serial8` vs. `full` AWB), and carrier portal hints.
 - **IATA Mod-7 Validator & Auto-Fix**: Instant check-digit verification and 1-click correction for mistyped AWBs.
 - **Bulk Manifest Paste**: Extract and deduplicate MAWBs from emails, pre-alerts, or spreadsheets with CSV export and batch launch.
 - **Local-First Shipment Watchlist**: Pin priority shipments with clear visual highlights, track routes (`ORD → FRA`), flight/reference notes, and milestone statuses locally with zero login.
