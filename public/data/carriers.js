@@ -13,7 +13,7 @@
  *  - hint: Optional operator tip displayed when carrier is matched
  */
 
-export const KINGSTON_EXPRESS_URL = 'https://kingstonexpress.multimodaltrack.com/';
+export const KINGSTON_EXPRESS_URL = 'https://kingstonexpress.mawbtrack.com/';
 export const FEEDBACK_EMAIL = 'support@mawbtrack.com';
 
 export const AIR_CARRIERS = {

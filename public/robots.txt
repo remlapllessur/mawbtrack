@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://air.multimodaltrack.com/sitemap.xml
+Sitemap: https://mawbtrack.com/sitemap.xml
