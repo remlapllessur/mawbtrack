@@ -5,6 +5,12 @@ import { parseSingleAwb, extractBulkAwbs, calculateChargeableWeight } from './da
 const STORAGE_KEYS = {
   WATCHLIST: 'airtrack_watchlist_v1',
   THEME: 'airtrack_theme_v1',
+  SECTIONS: 'airtrack_sections_v1',
+};
+
+const COLLAPSIBLE_SECTIONS = {
+  calculator: { sectionId: 'calculator', toggleId: 'toggleCalcBtn', bodyId: 'calcCollapsibleBody' },
+  airlines: { sectionId: 'airlines', toggleId: 'toggleAirlinesBtn', bodyId: 'airlinesCollapsibleBody' },
 };
 
 const STATUS_OPTIONS = ['Booked', 'In Transit', 'Arrived', 'Customs', 'Delivered'];
@@ -17,6 +23,7 @@ const state = {
   watchlist: loadWatchlist(),
   wlFilter: 'ALL',
   wlSearch: '',
+  sections: loadSectionStates(),
   calc: {
     divisor: 6000,
     unitSystem: 'metric',
@@ -30,6 +37,29 @@ const state = {
     search: '',
   },
 };
+
+function loadSectionStates() {
+  const defaults = { calculator: false, airlines: false };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SECTIONS);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      calculator: Boolean(parsed?.calculator),
+      airlines: Boolean(parsed?.airlines),
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function saveSectionStates() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SECTIONS, JSON.stringify(state.sections));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function createEmptyCalcLine() {
   return { pieces: '', length: '', width: '', height: '', weight: '' };
@@ -132,14 +162,22 @@ function getTrackUrl(parsed, carrier) {
 
 // ---------- Theme ----------
 function initTheme() {
-  const saved = localStorage.getItem(STORAGE_KEYS.THEME);
-  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+  let saved = null;
+  try {
+    saved = localStorage.getItem(STORAGE_KEYS.THEME);
+  } catch {
+    saved = null;
+  }
+  applyTheme(saved === 'dark' ? 'dark' : 'light');
 
   $('themeToggleBtn')?.addEventListener('click', () => {
     const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     const next = current === 'dark' ? 'light' : 'dark';
-    localStorage.setItem(STORAGE_KEYS.THEME, next);
+    try {
+      localStorage.setItem(STORAGE_KEYS.THEME, next);
+    } catch {
+      // Ignore storage quota errors
+    }
     applyTheme(next);
   });
 }
@@ -152,6 +190,119 @@ function applyTheme(theme) {
     sun.classList.toggle('hidden', theme !== 'dark');
     moon.classList.toggle('hidden', theme === 'dark');
   }
+}
+
+// ---------- Collapsible Modules & Nav Highlighting ----------
+function setSectionExpanded(key, expanded, persist = true) {
+  const cfg = COLLAPSIBLE_SECTIONS[key];
+  if (!cfg) return;
+  const section = $(cfg.sectionId);
+  const toggleBtn = $(cfg.toggleId);
+  const body = $(cfg.bodyId);
+  if (!section || !toggleBtn || !body) return;
+
+  const isOpen = Boolean(expanded);
+  state.sections[key] = isOpen;
+  section.setAttribute('data-collapsed', isOpen ? 'false' : 'true');
+  toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  const label = toggleBtn.querySelector('.toggle-label');
+  if (label) label.textContent = isOpen ? 'Collapse' : 'Expand';
+
+  if (isOpen) {
+    body.removeAttribute('inert');
+  } else {
+    body.setAttribute('inert', '');
+  }
+
+  if (persist) saveSectionStates();
+}
+
+function initCollapsibleSections() {
+  // Apply persisted (or default collapsed) state
+  Object.keys(COLLAPSIBLE_SECTIONS).forEach((key) => {
+    setSectionExpanded(key, state.sections[key], false);
+  });
+
+  // Single click listener on header bar handles both header and inner toggle button cleanly
+  document.querySelectorAll('.module-header-toggle[data-toggle-section]').forEach((header) => {
+    header.addEventListener('click', (e) => {
+      if (e.target.closest('a, input, select, textarea')) return;
+      const key = header.dataset.toggleSection;
+      if (!COLLAPSIBLE_SECTIONS[key]) return;
+      setSectionExpanded(key, !state.sections[key], true);
+    });
+  });
+
+  // Auto-expand collapsible modules when clicking top-nav links
+  document.querySelectorAll('.nav-link[href^="#"]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const targetId = link.getAttribute('href')?.slice(1);
+      if (!targetId) return;
+      if (COLLAPSIBLE_SECTIONS[targetId]) {
+        e.preventDefault();
+        setSectionExpanded(targetId, true, true);
+        setActiveNavLink(targetId);
+        // Wait a frame so grid-template-rows begins expanding before scrolling
+        requestAnimationFrame(() => {
+          $(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        if (history.replaceState) {
+          history.replaceState(null, '', `#${targetId}`);
+        }
+      } else {
+        setActiveNavLink(targetId);
+      }
+    });
+  });
+
+  // Auto-expand if opened directly with #calculator or #airlines hash
+  const hashKey = window.location.hash.replace('#', '');
+  if (COLLAPSIBLE_SECTIONS[hashKey]) {
+    setSectionExpanded(hashKey, true, false);
+    setActiveNavLink(hashKey);
+    requestAnimationFrame(() => {
+      $(hashKey)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+    });
+  }
+}
+
+function setActiveNavLink(sectionId) {
+  document.querySelectorAll('.nav-link[data-nav-target]').forEach((link) => {
+    link.classList.toggle('active', link.dataset.navTarget === sectionId);
+  });
+}
+
+function initNavScrollSpy() {
+  const sectionIds = ['router', 'watchlist', 'calculator', 'airlines'];
+  const sections = sectionIds.map((id) => $(id)).filter(Boolean);
+  if (!sections.length || typeof IntersectionObserver !== 'function') return;
+
+  const visibleRatios = new Map();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          visibleRatios.set(entry.target.id, entry.intersectionRatio);
+        } else {
+          visibleRatios.delete(entry.target.id);
+        }
+      }
+      if (visibleRatios.size === 0) return;
+      let bestId = '';
+      let bestScore = -1;
+      for (const id of sectionIds) {
+        const ratio = visibleRatios.get(id);
+        if (ratio !== undefined && ratio > bestScore) {
+          bestScore = ratio;
+          bestId = id;
+        }
+      }
+      if (bestId) setActiveNavLink(bestId);
+    },
+    { rootMargin: '-22% 0px -58% 0px', threshold: [0, 0.15, 0.4, 0.7] }
+  );
+
+  sections.forEach((sec) => observer.observe(sec));
 }
 
 // ---------- Carrier Override Dropdown ----------
@@ -540,6 +691,25 @@ function renderWatchlist() {
   const empty = $('watchlistEmpty');
   const wrap = $('watchlistTableWrap');
 
+  const totalCount = state.watchlist.length;
+  const pinnedCount = state.watchlist.filter((w) => w.pinned).length;
+  const countBadge = $('watchlistCountBadge');
+  if (countBadge) {
+    if (totalCount === 0) {
+      countBadge.textContent = '0 Saved';
+    } else if (pinnedCount > 0) {
+      countBadge.textContent = `${totalCount} Saved · ${pinnedCount} Pinned`;
+    } else {
+      countBadge.textContent = `${totalCount} Saved`;
+    }
+    countBadge.classList.toggle('has-items', totalCount > 0);
+  }
+  const navWlCount = $('navWatchlistCount');
+  if (navWlCount) {
+    navWlCount.textContent = String(totalCount);
+    navWlCount.classList.toggle('hidden', totalCount === 0);
+  }
+
   const q = state.wlSearch.trim().toLowerCase();
   const filtered = state.watchlist
     .filter((item) => {
@@ -804,6 +974,27 @@ function recalcDisplay() {
       'Enter piece dimensions to check passenger lower-deck (160 cm) vs. main-deck freighter clearance.';
   }
   $('deckMaxHeightBadge').textContent = `Max H: ${Math.round(res.maxHeightCm)} cm`;
+
+  const calcChip = $('calcSummaryChip');
+  if (calcChip) {
+    calcChip.classList.remove('is-active', 'is-warn', 'is-danger');
+    if (res.chargeableKg > 0) {
+      const chgLabel = isImp
+        ? `${res.chargeableLb.toFixed(1)} lb`
+        : `${res.chargeableKg.toFixed(1)} kg`;
+      calcChip.textContent = `${chgLabel} Chg · ${res.ratingBasis}`;
+      if (res.deckLevel === 'danger') {
+        calcChip.classList.add('is-danger');
+      } else if (res.deckLevel === 'warn') {
+        calcChip.classList.add('is-warn');
+      } else {
+        calcChip.classList.add('is-active');
+      }
+    } else {
+      const factorLabel = state.calc.divisor === 5000 ? 'Express 1:5000' : 'IATA 1:6000';
+      calcChip.textContent = `${factorLabel} · Ready`;
+    }
+  }
 }
 
 function initCalculator() {
@@ -932,7 +1123,17 @@ function renderCarrierDirectory() {
     return a[0].localeCompare(b[0]);
   });
 
-  $('carrierCountMeta').textContent = `Showing ${entries.length} of ${Object.keys(AIR_CARRIERS).length} air cargo airlines`;
+  const totalCount = Object.keys(AIR_CARRIERS).length;
+  $('carrierCountMeta').textContent = `Showing ${entries.length} of ${totalCount} air cargo airlines`;
+
+  const summaryChip = $('airlinesSummaryChip');
+  if (summaryChip) {
+    const isFiltered = entries.length !== totalCount;
+    summaryChip.textContent = isFiltered
+      ? `${entries.length} of ${totalCount} Shown`
+      : `${totalCount} Airlines · Directory`;
+    summaryChip.classList.toggle('is-active', isFiltered);
+  }
 
   $('carrierDirectoryGrid').innerHTML = entries
     .map(([prefix, c]) => {
@@ -1174,6 +1375,8 @@ function init() {
   initWatchlist();
   initCalculator();
   initCarrierDirectory();
+  initCollapsibleSections();
+  initNavScrollSpy();
   initModals();
   updateSingleRouter();
 }
