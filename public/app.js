@@ -473,7 +473,7 @@ function initBulkMode() {
       const c = resolveCarrier(item.prefix);
       lines.push(`"${item.full}","${item.prefix}","${c.iata}","${c.name.replace(/"/g, '""')}","TRUE","${getTrackUrl(item, c)}"`);
     }
-    downloadFile('airtrack-bulk-mawbs.csv', lines.join('\n'), 'text/csv');
+    downloadFile('mawbtrack-bulk-mawbs.csv', lines.join('\n'), 'text/csv');
   });
 
   $('bulkResultsList').addEventListener('click', (e) => {
@@ -709,7 +709,7 @@ function initWatchlist() {
         ).replace(/"/g, '""')}","${w.pinned}"`
       );
     }
-    downloadFile('airtrack-watchlist.csv', rows.join('\n'), 'text/csv');
+    downloadFile('mawbtrack-watchlist.csv', rows.join('\n'), 'text/csv');
   });
 
   $('clearUnpinnedBtn').addEventListener('click', () => {
@@ -900,7 +900,7 @@ function initCalculator() {
       divisor: state.calc.divisor,
     });
     const summary = [
-      `AirTrack Airfreight Quote Summary (1:${state.calc.divisor})`,
+      `MAWBTrack Airfreight Quote Summary (1:${state.calc.divisor})`,
       `Pieces: ${res.totalPieces} | Volume: ${res.totalCbm.toFixed(3)} CBM`,
       `Gross Weight: ${res.totalGrossKg.toFixed(1)} kg (${res.totalGrossLb.toFixed(1)} lb)`,
       `Volumetric Weight: ${res.volumetricKg.toFixed(1)} kg (${res.volumetricLb.toFixed(1)} lb)`,
@@ -1045,7 +1045,7 @@ function syncFeedbackMailto() {
   const details = $('fbDetails')?.value.trim() || '';
   const mailBody = encodeURIComponent(`Topic: ${topic}\nRef: ${reference}\n\n${details}`);
   if ($('fbMailtoLink')) {
-    $('fbMailtoLink').href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('AirTrack: ' + topic)}&body=${mailBody}`;
+    $('fbMailtoLink').href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('MAWBTrack: ' + topic)}&body=${mailBody}`;
   }
 }
 
@@ -1109,7 +1109,7 @@ function initModals() {
       setStatusBox(status, data.message || data.error || 'Request received.', resp.ok);
       if (resp.ok) {
         $('waitlistEmail').value = '';
-        showToast('Joined AirTrack Pro waitlist');
+        showToast('Joined MAWBTrack Pro waitlist');
       }
     } catch {
       setStatusBox(status, `Network error — please email ${FEEDBACK_EMAIL} directly.`, false);

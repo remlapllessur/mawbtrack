@@ -40,7 +40,7 @@ function buildMimeMessage(opts: {
 }): string {
   const msgId = `<${crypto.randomUUID()}@mawbtrack.com>`;
   const headers = [
-    `From: AirTrack <${opts.from}>`,
+    `From: MAWBTrack <${opts.from}>`,
     `To: <${opts.to}>`,
     ...(opts.replyTo ? [`Reply-To: ${sanitizeHeader(opts.replyTo)}`] : []),
     `Subject: ${sanitizeHeader(opts.subject)}`,
@@ -117,9 +117,9 @@ export default {
 
         const emailRes = await sendSupportEmail(
           env,
-          `[AirTrack Pro Waitlist] ${email}`,
+          `[MAWBTrack Pro Waitlist] ${email}`,
           [
-            'New AirTrack Pro Waitlist Signup',
+            'New MAWBTrack Pro Waitlist Signup',
             '--------------------------------',
             `Email: ${email}`,
             `Role:  ${role}`,
@@ -144,7 +144,7 @@ export default {
           ok: true,
           saved,
           emailed: emailRes.sent,
-          message: `You're on the AirTrack Pro waitlist! Your request has been recorded and sent to ${SUPPORT_FROM}.`,
+          message: `You're on the MAWBTrack Pro waitlist! Your request has been recorded and sent to ${SUPPORT_FROM}.`,
         });
       } catch {
         return jsonResponse({ ok: false, error: 'Invalid request payload.' }, 400);
@@ -176,9 +176,9 @@ export default {
 
         const emailRes = await sendSupportEmail(
           env,
-          `[AirTrack ${topic}]${reference ? ' ' + reference : ''}`,
+          `[MAWBTrack ${topic}]${reference ? ' ' + reference : ''}`,
           [
-            `New AirTrack Message (${topic})`,
+            `New MAWBTrack Message (${topic})`,
             '--------------------------------',
             `Topic:     ${topic}`,
             `Reference: ${reference || '(none)'}`,
