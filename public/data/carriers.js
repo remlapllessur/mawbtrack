@@ -14,7 +14,7 @@
  */
 
 export const KINGSTON_EXPRESS_URL = 'https://kingstonexpress.multimodaltrack.com/';
-export const FEEDBACK_EMAIL = 'feedback@multimodaltrack.com';
+export const FEEDBACK_EMAIL = 'support@mawbtrack.com';
 
 export const AIR_CARRIERS = {
   '001': {

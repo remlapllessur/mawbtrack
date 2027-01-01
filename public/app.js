@@ -379,10 +379,12 @@ function runBulkExtraction() {
     res.invalid.length > 0 ? ` and ${res.invalid.length} check-digit mismatch${res.invalid.length === 1 ? '' : 'es'}` : ''
   }.`;
 
+  const savedSet = new Set(state.watchlist.map((w) => w.full));
   const rows = [];
   for (const item of res.valid) {
     const carrier = resolveCarrier(item.prefix);
     const trackUrl = getTrackUrl(item, carrier);
+    const isSaved = savedSet.has(item.full);
     rows.push(`
       <div class="bulk-item">
         <div class="det-identity">
@@ -391,6 +393,11 @@ function runBulkExtraction() {
           <span class="badge badge-success">Valid Mod-7</span>
         </div>
         <div class="quick-links">
+          <button
+            type="button"
+            class="btn ${isSaved ? 'btn-soft' : 'btn-secondary'} btn-xs"
+            data-bulk-save="${escapeHtml(item.full)}"
+          >${isSaved ? '&#10003; Saved' : '+ Watchlist'}</button>
           <button type="button" class="btn btn-secondary btn-xs" data-bulk-copy="${escapeHtml(getCopyPayload(item, carrier))}">Copy</button>
           ${
             trackUrl
@@ -456,6 +463,7 @@ function initBulkMode() {
       upsertWatchlistItem(item, carrier, false);
       added++;
     }
+    runBulkExtraction();
     showToast(`Saved ${added} MAWB${added === 1 ? '' : 's'} to Watchlist`);
   });
 
@@ -469,6 +477,20 @@ function initBulkMode() {
   });
 
   $('bulkResultsList').addEventListener('click', (e) => {
+    const saveBtn = e.target.closest('[data-bulk-save]');
+    if (saveBtn) {
+      const full = saveBtn.dataset.bulkSave;
+      const item = state.bulkExtracted.valid.find((x) => x.full === full);
+      if (item) {
+        const carrier = resolveCarrier(item.prefix);
+        upsertWatchlistItem(item, carrier, false);
+        saveBtn.innerHTML = '&#10003; Saved';
+        saveBtn.classList.remove('btn-secondary');
+        saveBtn.classList.add('btn-soft');
+        showToast(`Saved ${item.full} to Watchlist`);
+      }
+      return;
+    }
     const copyBtn = e.target.closest('[data-bulk-copy]');
     if (copyBtn) {
       copyText(copyBtn.dataset.bulkCopy, 'AWB');
@@ -996,12 +1018,35 @@ function initCarrierDirectory() {
 // ---------- Modals (Pro Waitlist & Feedback/Sponsor) ----------
 function openModal(id) {
   const el = $(id);
-  if (el) el.classList.add('open');
+  if (!el) return;
+  el.classList.add('open');
+  el.querySelectorAll('.status-box').forEach((box) => {
+    box.classList.add('hidden');
+    box.classList.remove('ok', 'err');
+    box.textContent = '';
+  });
 }
 
 function closeModal(id) {
   const el = $(id);
   if (el) el.classList.remove('open');
+}
+
+function setStatusBox(el, text, isOk) {
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove('hidden', 'ok', 'err');
+  el.classList.add(isOk ? 'ok' : 'err');
+}
+
+function syncFeedbackMailto() {
+  const topic = $('fbTopic')?.value || 'Feedback';
+  const reference = $('fbRef')?.value.trim() || '';
+  const details = $('fbDetails')?.value.trim() || '';
+  const mailBody = encodeURIComponent(`Topic: ${topic}\nRef: ${reference}\n\n${details}`);
+  if ($('fbMailtoLink')) {
+    $('fbMailtoLink').href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('AirTrack: ' + topic)}&body=${mailBody}`;
+  }
 }
 
 function initModals() {
@@ -1012,13 +1057,20 @@ function initModals() {
   ['reserveAdTopBtn', 'reserveAdMidBtn'].forEach((id) => {
     $(id)?.addEventListener('click', () => {
       $('fbTopic').value = 'Sponsorship / Advertising Inquiry';
+      syncFeedbackMailto();
       openModal('feedbackModal');
     });
   });
 
   $('footerFeedbackBtn')?.addEventListener('click', () => {
     $('fbTopic').value = 'Missing Airline Prefix';
+    syncFeedbackMailto();
     openModal('feedbackModal');
+  });
+
+  ['fbTopic', 'fbRef', 'fbDetails'].forEach((id) => {
+    $(id)?.addEventListener('input', syncFeedbackMailto);
+    $(id)?.addEventListener('change', syncFeedbackMailto);
   });
 
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -1043,7 +1095,9 @@ function initModals() {
     const role = $('waitlistRole').value;
     const status = $('waitlistStatusMsg');
     const btn = $('waitlistSubmitBtn');
+    const origLabel = btn.textContent;
     btn.disabled = true;
+    btn.textContent = 'Submitting...';
 
     try {
       const resp = await fetch('/api/waitlist', {
@@ -1052,17 +1106,16 @@ function initModals() {
         body: JSON.stringify({ email, role }),
       });
       const data = await resp.json();
-      status.classList.remove('hidden');
-      status.textContent = data.message || data.error || 'Request received.';
+      setStatusBox(status, data.message || data.error || 'Request received.', resp.ok);
       if (resp.ok) {
         $('waitlistEmail').value = '';
         showToast('Joined AirTrack Pro waitlist');
       }
     } catch {
-      status.classList.remove('hidden');
-      status.textContent = `Saved locally — you can also email ${FEEDBACK_EMAIL} for Pro early access.`;
+      setStatusBox(status, `Network error — please email ${FEEDBACK_EMAIL} directly.`, false);
     } finally {
       btn.disabled = false;
+      btn.textContent = origLabel;
     }
   });
 
@@ -1073,11 +1126,10 @@ function initModals() {
     const details = $('fbDetails').value.trim();
     const status = $('fbStatusMsg');
     const btn = $('fbSubmitBtn');
+    const origLabel = btn.textContent;
     btn.disabled = true;
-
-    // Keep mailto link synced
-    const mailBody = encodeURIComponent(`Topic: ${topic}\nRef: ${reference}\n\n${details}`);
-    $('fbMailtoLink').href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('AirTrack: ' + topic)}&body=${mailBody}`;
+    btn.textContent = 'Sending...';
+    syncFeedbackMailto();
 
     try {
       const resp = await fetch('/api/feedback', {
@@ -1086,18 +1138,17 @@ function initModals() {
         body: JSON.stringify({ topic, reference, details }),
       });
       const data = await resp.json();
-      status.classList.remove('hidden');
-      status.textContent = data.message || data.error || 'Message sent.';
+      setStatusBox(status, data.message || data.error || 'Message sent.', resp.ok);
       if (resp.ok) {
         $('fbRef').value = '';
         $('fbDetails').value = '';
-        showToast('Feedback sent — thank you!');
+        showToast('Message sent to support@mawbtrack.com');
       }
     } catch {
-      status.classList.remove('hidden');
-      status.textContent = `Offline fallback: click "Open in Email App" to email ${FEEDBACK_EMAIL}.`;
+      setStatusBox(status, `Network error — click "Email ${FEEDBACK_EMAIL}" to send directly.`, false);
     } finally {
       btn.disabled = false;
+      btn.textContent = origLabel;
     }
   });
 }

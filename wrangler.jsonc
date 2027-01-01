@@ -16,9 +16,22 @@
     "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mawbtrack-data",
+      "database_id": "c587e109-1e9d-4d2d-a80f-69c95d780245"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "SEND_EMAIL",
+      "destination_address": "labremlap@gmail.com"
+    }
+  ],
   "routes": [
     {
-      "pattern": "air.multimodaltrack.com",
+      "pattern": "mawbtrack.com",
       "custom_domain": true
     }
   ]
