@@ -4,8 +4,8 @@
   "description": "Dedicated airfreight Air Waybill (MAWB) tracker, Mod-7 validator, bulk manifest extractor, and chargeable weight calculator.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#E6ECF4",
-  "theme_color": "#0C1629",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0E1647",
   "icons": [
     {
       "src": "/favicon.svg",
